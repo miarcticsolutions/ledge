@@ -26,7 +26,7 @@ const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // eased keyframes: [time,value] pairs
 const keys=(x,k)=>{for(let i=1;i<k.length;i++)if(x<=k[i][0]){const u=sm(k[i-1][0],k[i][0],x);return k[i-1][1]+(k[i][1]-k[i-1][1])*u;}return k[k.length-1][1];};
 
-const WRIST=7;       // degrees a laced and taped cuff lets the wrist tilt; more than this and the forearm comes through it
+const WRIST=5;       // degrees a laced and taped cuff lets the wrist tilt; more than this and the forearm comes through it
 const ORIGIN=V(),GLOVE=.098,LEAN=.21;   // how far his face sits ahead of his hips in stance
 const TALL=0.8779;   // leg length of the fighter the stance was tuned on
 export class Fighter{

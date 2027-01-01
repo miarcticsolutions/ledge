@@ -173,11 +173,18 @@ async function setOpponent(i){
   F.setHeads(c?c.heads:rig.heads);F.H.forEach((h,k)=>skel.boneInverses[k].makeTranslation(-h.x,-h.y,-h.z));U.off.value.set(...(c?c.off:[0,0,0]));
   F.style={slip:LADDER[i].slip,pace:LADDER[i].pace};onDeck=i;heal();freeSkins([id]);return true;
 }
-const gG=geom('glove',gloveJ,gloveB.slice().buffer),wrapM=new THREE.MeshStandardMaterial({color:'#cfc7b8',roughness:.95});
+const gG=geom('glove',gloveJ,gloveB.slice().buffer),armG=(()=>{const P=[[.0005,.150],[.030,.152],[.031,.17],[.0325,.212],[.0375,.245],[.042,.29],[.0445,.315],[.0425,.345],[.036,.367],[.022,.382],[.0005,.386]].map(q=>new THREE.Vector2(q[0],q[1])),g=new THREE.LatheGeometry(new THREE.SplineCurve(P).getPoints(40),28);g.rotateX(Math.PI/2);g.translate(0,0,-.10);return g;})(),
+  upG=(()=>{const g=new THREE.LatheGeometry([[.0415,0],[.042,.15],[.046,.5],[.047,1],[.0005,1.04]].map(q=>new THREE.Vector2(q[0],q[1])),24);g.rotateX(Math.PI/2);return g;})(),
+  sleeveM=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),im=x.createImageData(64,64);for(let i=0;i<4096;i++){const u=i%64,v=i>>6,k=i*4;im.data[k]=128+34*Math.sin(u*Math.PI/4);im.data[k+1]=128+26*Math.sin(v*Math.PI/4+(u>>2)%2*3.14);im.data[k+2]=235;im.data[k+3]=255;}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(26,30);return new THREE.MeshStandardMaterial({color:'#1d222c',roughness:.78,normalMap:t,normalScale:new THREE.Vector2(.35,.35)});})();
 function glove(m,right){const g=new THREE.Group(),o=new THREE.Mesh(gG,m);o.scale.set(right?-1.03:1.03,1.03,1.03);o.castShadow=o.receiveShadow=true;g.add(o);g.o=o;g.sq=0;return g;}
 function squash(g,dt){g.sq*=Math.exp(-15*dt);const q=g.sq,o=g.o;o.scale.set(Math.sign(o.scale.x)*1.03*(1+.07*q),1.03*(1+.07*q),1.03*(1-.15*q));}      // the padding gives when it lands
 const hisG=[glove(M.glove,false),glove(M.glove,true)];hisG.forEach(g=>F.root.add(g));
-const mine={left:glove(M.glove2,false),right:glove(M.glove2,true)};Object.values(mine).forEach(g=>{g.visible=false;world.add(g);const w=new THREE.Mesh(new THREE.SphereGeometry(.0385,24,10),wrapM);w.scale.z=.32;w.position.set(-.002*Math.sign(g.o.scale.x),0,.198);g.add(w);});      // a wrapped wrist inside the cuff
+const mine={left:glove(M.glove2,false),right:glove(M.glove2,true)};Object.values(mine).forEach(g=>{g.visible=false;world.add(g);g.arm=new THREE.Mesh(armG,sleeveM);g.arm.position.z=.10;g.add(g.arm);g.up=new THREE.Mesh(upG,sleeveM);g.up.frustumCulled=false;g.add(g.up);});
+// your own arm in a dark training sleeve: the forearm leaves the cuff towards where your elbow must be, the upper arm runs on to your shoulder
+function aimArm(g,side){const s=side==='left'?-1:1,iq=g.quaternion.clone().invert(),w=V(0,0,.10).applyQuaternion(g.quaternion).add(g.position),sh=V(head.x+s*.19,head.y-.27,head.z+.07),d=w.clone().sub(sh),D=clamp(d.length(),.14,.53);d.normalize();
+  const a=(.29*.29-.26*.26+D*D)/(2*D),h=Math.sqrt(Math.max(0,.29*.29-a*a)),p=V(s*.45,-1,.1);p.addScaledVector(d,-p.dot(d)).normalize();
+  const e=sh.clone().addScaledVector(d,a).addScaledVector(p,h).sub(w).normalize().applyQuaternion(iq),back=V(0,0,1),an=e.angleTo(back),dir=back.clone().lerp(e,an>1e-3?Math.min(1,.075/an):0).normalize();g.arm.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(back,dir),.35);
+  const el=V(0,0,.232).applyQuaternion(g.arm.quaternion).add(V(0,0,.10)),top=sh.sub(g.position).applyQuaternion(iq).sub(el),n=top.length();g.up.position.copy(el);g.up.scale.set(1,1,n);g.up.quaternion.setFromUnitVectors(back,top.divideScalar(n));}
 
 /* ============ ARENA ============ */
 { const g=new THREE.BufferGeometry(),p=[],uv=[],ix=[],W=96,H=56,th0=0,th1=140*Math.PI/180,R=15;       // panorama cropped below the ring
@@ -458,7 +465,7 @@ function readFlat(dt){
 function step(dt,input){
   now+=dt;U.time.value=now%600;updateFoe(dt);
   for(const side of['left','right']){const h=hands[side];h.update(now,input[side]);const g=mine[side];g.visible=G.mode!=='menu'&&!!h.pos&&now-h.seen<.25;
-    if(g.visible){const s=input[side],f=h.dir,up=s?.up||h.up||V(0,1,0);h.up=up;const x=f.clone().cross(up).normalize(),u=x.clone().cross(f);g.position.copy(h.pos);g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,u,f.clone().negate()));}
+    if(g.visible){const s=input[side],f=h.dir,up=s?.up||h.up||V(0,1,0);h.up=up;const x=f.clone().cross(up).normalize(),u=x.clone().cross(f);g.position.copy(h.pos);g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,u,f.clone().negate()));aimArm(g,side);}
     if(G.phase==='fight')checkPunch(h);}
   updatePhase(dt);
   ripple.t+=dt;U.hitD.value.copy(ripple.d).multiplyScalar(ripple.a*Math.exp(-ripple.t*13)*Math.cos(ripple.t*62));

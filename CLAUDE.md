@@ -59,6 +59,7 @@ Facts worth keeping:
 - After touching his punches or distance run `node test/duck.mjs`.
 - After touching how he moves run `node test/punches.mjs` (must say "all possible") and `node test/smooth.mjs` (must say "smooth", 0 snaps). They measure elbow, wrist and speed on every frame.
 - He picks his own range for each punch from `bend` in `PUNCH`, the elbow angle at contact. Do not move the fist without moving him, or the arm gets crammed.
-- His wrist may only tilt `WRIST` (7) degrees: the cuff is long, and more pushes the forearm through it.
+- His wrist may only tilt `WRIST` (5) degrees: the cuff is long, and more pushes the forearm through it.
 - Swollen eyes: `H`, `eyes`, `hurtMe`, `seeHurt` in `main.js`. Drawn per eye, strength follows `G.me`, setting `S.hurt`.
-- Gloves: one shared grey model (`glove.bin`, `cast/glove_*.webp`), dyed per boxer by `DYE` in `main.js`. Rebuild with `art/glove2.py`, which does run on its own.
+- Gloves: one shared grey model (`glove.bin`, `cast/glove_*.webp`), dyed per boxer by `DYE` in `main.js`. Rebuild with `art/glove2.py`, which does run on its own. Judge them from the player's eyes, not only close up.
+- Your own arms are a guess from head and glove (`aimArm` in `main.js`). Only for show, punches ignore them.

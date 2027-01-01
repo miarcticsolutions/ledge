@@ -32,41 +32,42 @@ def voro(p,f):                                            # distance to the near
             for c in(-1,0,1):
                 j=i+[a,b,c]; k=np.stack([LAT[(j[:,0]+s)%48,(j[:,1]*3+s)%48,(j[:,2]*5+j[:,0]//48+s)%48] for s in(3,19,31)],-1); d=np.linalg.norm(j+k-q,axis=1); d2=np.where(d<d1,d1,np.minimum(d2,d)); d1=np.minimum(d1,d)
     return d2-d1
+TH=((.030,-.098,-.006),(.073,-.050,-.014),(.0725,.010,-.020))                                 # thumb: root, knuckle, tip
 def thumb(p):
-    a=cap(p,(.036,-.088,-.012),(.066,-.040,-.022),.023,.0265); return smin(a,cap(p,(.066,-.040,-.022),(.054,.016,-.031),.0265,.0205),.010)
+    a=cap(p,TH[0],TH[1],.0215,.0245); return smin(a,cap(p,TH[1],TH[2],.0245,.0205),.012)
 def fist(p):
-    w=p+np.stack([.0022*noise(p,22,1),.0022*noise(p,22,2),.0022*noise(p,22,3)],-1)        # nothing hand made is perfectly even
-    d=rbox(w,(-.004,-.022,.012),(.061,.062,.043),.040)                                    # padding over the back of the hand
-    d=smin(d,cap(w,(-.029,.026,-.004),(.023,.028,-.004),.0475,.0465),.026)                   # the rounded striking face
-    d=smin(d,ell(w,(-.006,-.018,.026),(.056,.062,.036)),.03)                              # crown
-    d=smin(d,cap(w,(-.036,.006,-.030),(.022,.008,-.030),.0235,.0225),.008)                 # fingers tucked under, with a fold behind them
-    d=smin(d,ell(w,(-.008,-.066,-.013),(.046,.044,.032)),.014)                            # heel of the palm
-    d=np.maximum(d,-ell(w,(-.008,-.030,-.062),(.040,.018,.026)))
-    return d
-def cuff(p): return cap(p,(-.002,-.085,.001),(-.002,-.215,.001),.0405,.0490)
-def s_side(p): return p[...,2]+.006+.12*np.maximum(0,p[...,1]+.02)**1.3*1.2                # where the back panel meets the palm
+    w=p+np.stack([.0015*noise(p,22,1),.0015*noise(p,22,2),.0015*noise(p,22,3)],-1)        # nothing hand made is perfectly even
+    k=np.clip((-w[...,1]-.02)/.085,0,1); w=w*np.stack([1+.20*k*k,np.ones_like(k),1+.10*k*k],-1)   # narrows towards the wrist, straight sides before that
+    d=rbox(w,(-.004,-.036,.008),(.0580,.082,.0385),.036)                                  # the padded block: flat back, flat sides
+    d=smin(d,ell(w,(-.005,-.030,.014),(.060,.080,.0375)),.020)                             # gently domed, never flat
+    d=smin(d,cap(w,(-.032,.022,-.006),(.024,.024,-.006),.0455,.0445),.014)                 # striking face, rolled over the knuckles
+    d=smin(d,cap(w,(-.036,-.002,-.031),(.022,.000,-.031),.0225,.0215),.006)                # fingers tucked under, with a fold behind them
+    d=smin(d,ell(w,(-.008,-.074,-.016),(.044,.036,.029)),.012)                            # heel of the palm
+    return np.maximum(d,-ell(w,(-.008,-.037,-.064),(.040,.017,.027)))
+def cuff(p):
+    t=np.clip((-p[...,1]-.105)/.10,0,1); r=.0405+.0045*t*t; return np.hypot(p[...,0]+.002,(p[...,2]-.001)*1.06)-r
+def s_side(p): return p[...,2]+.017+.10*np.maximum(0,p[...,1]+.02)**1.3*1.2                # where the back panel meets the palm, low on the side
+def s_thumb(p): return p[...,2]-np.interp(p[...,1],[-.098,-.050,.010],[-.006,-.014,-.020])   # seam round the edge of the thumb
 def body(p):
-    d=smin(fist(p),cuff(p),.020)
-    # panels are stuffed, so they swell away from every seam
-    s=s_side(p); on=sm(-.125,-.10,p[...,1]); d=d+.0021*G(s,.0070)*on-.0009*on
-    d=d+.0030*G(p[...,1]+.117,.006)                                                        # drawn in at the wrist
-    t=thumb(p); d=smin(d,t+.0016*G(s,.005),.0045)                                          # thumb, deep groove beside it
-    return d
+    c=np.maximum(cuff(p),p[...,1]+.085); d=smin(fist(p),c,.020)
+    s=s_side(p); on=sm(-.120,-.095,p[...,1]); d=d+.0013*G(s,.006)*on                       # drawn in a little at the seams
+    d=d+.0024*G(p[...,1]+.117,.006)
+    t=thumb(p); return smin(d,t+.0007*G(s_thumb(p),.004),.0028)                             # thumb stands clear of the fist
 def sdf(p):
-    d=body(p); d=smin(d,np.hypot(np.hypot(p[...,0]+.002,p[...,2]-.001)-.0455,p[...,1]+.205)-.0068,.004)   # rolled edge of the cuff
-    d=np.maximum(d,-(p[...,1]+.2115)); d=np.maximum(d,-cap(p,(-.002,-.30,.001),(-.002,-.186,.001),.0425,.0375)); return d
+    d=np.maximum(body(p),-(p[...,1]+.2095)); d=smin(d,np.hypot(np.hypot(p[...,0]+.002,(p[...,2]-.001)*1.06)-.0437,p[...,1]+.2075)-.0034,.0015)   # thin bound edge
+    return np.maximum(d,-cap(p,(-.002,-.30,.001),(-.002,-.186,.001),.0415,.0385))
 ang=lambda p:np.arctan2(p[:,0]+.002,p[:,2]-.001)
-T0,T1=-.196,-.128                                                                           # taped part of the wrist
+T0,T1=-.166,-.130                                                                           # taped part of the wrist
 def detail(p,nor):
     """height in metres, colour (linear-ish sRGB), leather mask, roughness"""
-    x,y,z=p.T; a=ang(p); N=len(p); h=np.zeros(N); s=s_side(p); leather=sm(T1-.0008,T1+.0008,y)
+    x,y,z=p.T; a=ang(p); N=len(p); h=np.zeros(N); s=s_side(p); leather=np.ones(N)
     fst=fist(p); th=thumb(p); onth=sm(.003,-.001,th-fst); seamz=np.maximum(sm(-.118,-.112,y),0)
-    # welted side seam and its two rows of stitches
-    along=np.where(np.abs(nor[:,0])>.6,y,x)
-    welt=G(s,.0017)*seamz; gut=(G(s-.0034,.0010)+G(s+.0034,.0010))*seamz; h+=.0008*welt-.0006*gut
-    st=np.zeros(N)
-    for o in(.0062,-.0062):
-        q=G(s-o,.00055)*seamz; c=(along/.0042)%1; dash=sm(.10,.22,c)*sm(.90,.78,c); h+=-.0003*G(s-o,.0011)*seamz+.00038*q*dash; st=np.maximum(st,q*dash)
+    # one narrow seam with a single row of stitches, hidden where the thumb lies over it; the thumb has its own
+    seamz=seamz*(1-onth); st=np.zeros(N)
+    for q_,zone,side in((s,seamz,1),(s_thumb(p),onth*sm(.066,.078,x),1)):
+        along=np.where(np.abs(nor[:,0])>.6,y,x); h+=(.00045*G(q_,.0011)-.0006*G(q_-.0017,.0008)-.0003*G(q_+.0017,.0008))*zone
+        o=.0046*side; q=G(q_-o,.0005)*zone; c=(along/.0040)%1; dash=sm(.10,.24,c)*sm(.90,.76,c); h+=-.00025*G(q_-o,.0010)*zone+.00030*q*dash; st=np.maximum(st,q*dash)
+    gut=(G(s-.0017,.0011)+.5*G(s+.0017,.0011))*seamz; along=np.where(np.abs(nor[:,0])>.6,y,x)
     # wrist seam
     w=y+.117; h+=.0009*G(w,.0016)-.0008*(G(w-.0034,.0010)+G(w+.0034,.0010)); q=G(w-.0064,.0007); c=(a*.045/.0036)%1; dash=sm(.10,.22,c)*sm(.90,.78,c); h+=.0004*q*dash-.0003*G(w-.0064,.0011); st=np.maximum(st,q*dash)
     # puckers running out of the seams
@@ -92,7 +93,7 @@ def detail(p,nor):
     col=np.repeat(sh[:,None],3,1)*.80; mask=leather*1.
     def put(m,c,r,k=0):
         nonlocal col,ro,mask; m=np.clip(m,0,1); col=col*(1-m[:,None])+np.asarray(c)*m[:,None]; ro=ro*(1-m)+r*m; mask=mask*(1-m)+k*m
-    put(np.clip(st*1.1,0,1),(.80,.78,.72),.8,.55)
+    put(np.clip(st*.9,0,1),(.72,.70,.66),.8,.75)
     # laces up the palm side of the wrist
     lz=sm(-.012,-.022,z)*(1-onth); ly0,ly1=-.112,-.072; X=x+.006; inl=sm(ly0-.003,ly0,y)*sm(ly1+.003,ly1,y)
     gap=G(X,.0030)*inl*lz; h-=.0022*gap; put(gap*.9,(.05,.045,.045),.9)
@@ -109,8 +110,8 @@ def detail(p,nor):
     ws=sm(.45,.9,noise(np.stack([a*1.3,y*25,np.floor(v)*3.1],-1),3.2,13)); wk=ws*G(((a*.045*.35+y)/.0021)%1-.5,.20); h+=tp*(.00040*wk+.00007*np.sin(y*5200)+.00007*np.sin(a*.045*5200)+.00018*noise(np.stack([a*.045,y*6,a*0],-1),55,14))
     tc=.84+.035*fbm(p,40,3)-.16*G(fr,.045)-.05*wk; grime=sm(.1,.8,fbm(p,26,3)+.15*G(y-T1,.012)); put(tp,np.stack([tc*(1-.10*grime),tc*(.985-.13*grime),tc*(.955-.18*grime)],-1),.88)
     # bound edge and padded lining
-    bind=sm(T0+.0006,T0-.0006,y); put(bind,(.050,.050,.055),.55); h+=bind*.00030*np.sin(a*.045*2600)
-    inner=(np.hypot(x+.002,z-.001)<.0435)&(y<-.145); put(inner*1.,np.stack([.085+.02*noise(p,300,3)]*3,-1),.95); h=np.where(inner,.0003*noise(p,300,4),h)
+    bind=sm(-.2035,-.2045,y); put(bind,(.060,.058,.060),.6); h+=-.0006*G(y+.2042,.0009)+(.00035*G(y+.180,.0009)-.0004*G(y+.1775,.0008))*(y<-.17)
+    r_=np.hypot(x+.002,z-.001); inner=(y<-.140)&(r_<.0425)&((((x+.002)*nor[:,0]+(z-.001)*nor[:,2])/np.maximum(r_,1e-4)<.25))&(y>-.2075); put(inner*1.,np.stack([.085+.02*noise(p,300,3)]*3,-1),.95); h=np.where(inner,.0003*noise(p,300,4),h)
     return h,np.clip(col,0,1),mask,np.clip(ro,.12,1)
 def nrm(f,p,e):
     k=np.array([[1,-1,-1],[-1,-1,1],[-1,1,-1],[1,1,1]],float); g=sum(k[i]*f(p+k[i]*e)[:,None] for i in range(4)); return g/(np.linalg.norm(g,axis=1,keepdims=True)+1e-12)
