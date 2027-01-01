@@ -81,7 +81,7 @@ def trunks():
     c=np.tile(np.array([.012,.012,.014],np.float32),(N,N,1)); red=np.array([.50,.012,.016]); gold=np.array([.80,.50,.14])
     sd=np.abs(np.abs(th)-np.pi/2+0*z); stripe=(sd<.20)&~band; c[stripe]=red; c[(np.abs(sd-.215)<.022)&~band]=gold
     c[(z<-.178)]=red; c[(np.abs(z+.176)<.004)]=gold; c[band]=red*.9; c[np.abs(z-(wz-.063))<.004]=gold; c[z>wz-.006]=gold
-    T=text('TEN COUNT',160); H,W=T.shape; h=.036; w=h*W/H; s=th*.165; tu=(s/w+.5)*W; tv=(.5-(z-(wz-.034))/h)*H; m=map_coordinates(T,[tv,tu],order=1,cval=0)*band*(np.abs(th)<1.4); c=c*(1-m[...,None])+np.array([.85,.80,.70])*m[...,None]
+    T=text('BOX OUT',160); H,W=T.shape; h=.036; w=h*W/H; s=th*.165; tu=(s/w+.5)*W; tv=(.5-(z-(wz-.034))/h)*H; m=map_coordinates(T,[tv,tu],order=1,cval=0)*band*(np.abs(th)<1.4); c=c*(1-m[...,None])+np.array([.85,.80,.70])*m[...,None]
     # embroidered name on the leg
     c*=np.clip(d['ao'][...,:1],0,1)**.8; el=band*(np.sin(z*2*np.pi/.0045)*.5+.5); c*=1-.15*el[...,None]
     r=np.clip(.36+.10*band+.03*noise(N,2,5),.15,1); return srgb(c),d['n'],r,d['ao']
@@ -92,7 +92,7 @@ def part(n,ro):
         q=mf(d[k_],size=(9,9,1)); bad=(np.abs(d[k_]-q).max(-1)>.13); bad=gaussian_filter(bad.astype(np.float32),2)>.02; d[k_]=np.where(bad[...,None],q,d[k_])
     ao=np.clip(mf(d['ao'][...,:1],size=(7,7,1)),0,1); c=d['c']*ao**.8; c*=1+.05*noise(N,N/60,3)[...,None]; r=np.clip(ro+.07*noise(N,N/50,8)+.04*noise(N,2,9),.12,.9); 
     if n=='glove':
-        p=d['p']; g=c.mean(-1); T=text('TEN COUNT',90); H,W=T.shape; h=.021; w=h*W/H; x,y,z=p[...,0],p[...,1],p[...,2]; on=(z>.02); 
+        p=d['p']; g=c.mean(-1); T=text('BOX OUT',90); H,W=T.shape; h=.021; w=h*W/H; x,y,z=p[...,0],p[...,1],p[...,2]; on=(z>.02); 
         m=map_coordinates(T,[(.5-(y+.163)/h)*H,((-(x+.002))/w*-1+.5)*W],order=1,cval=0)*on; pass
     return srgb(c),d['n'],r,d['ao']
 def out(n,t,size):

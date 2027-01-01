@@ -78,11 +78,11 @@ FN='/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf'
 def scr(path,w,h,fn): im=Image.new('RGB',(w,h),(6,8,14)); fn(im,ImageDraw.Draw(im)); im.save(path)
 def cube(im,d):
     for y in range(h_:=im.height): d.line((0,y,im.width,y),fill=(int(20+70*(y/h_)),int(6+8*(y/h_)),int(14+8*y/h_)))
-    d.text((512,170),'TEN COUNT',font=ImageFont.truetype(FN,150),fill=(255,236,200),anchor='mm'); d.text((512,300),'CHAMPIONSHIP BOXING',font=ImageFont.truetype(FN,52),fill=(235,70,60),anchor='mm'); d.rectangle((60,380,964,470),fill=(150,18,22)); d.text((512,425),'ROUND BY ROUND  LIVE',font=ImageFont.truetype(FN,56),fill=(255,255,255),anchor='mm')
+    d.text((512,170),'BOX OUT',font=ImageFont.truetype(FN,150),fill=(255,236,200),anchor='mm'); d.text((512,300),'CHAMPIONSHIP BOXING',font=ImageFont.truetype(FN,52),fill=(235,70,60),anchor='mm'); d.rectangle((60,380,964,470),fill=(150,18,22)); d.text((512,425),'ROUND BY ROUND  LIVE',font=ImageFont.truetype(FN,56),fill=(255,255,255),anchor='mm')
 scr('/tmp/cube.png',1024,512,cube)
 def led(im,d):
     x=30
-    while x<im.width: d.text((x,34),'TEN COUNT',font=ImageFont.truetype(FN,48),fill=(255,70,55),anchor='lm'); d.text((x+290,34),'CHAMPIONSHIP BOXING',font=ImageFont.truetype(FN,34),fill=(240,225,200),anchor='lm'); x+=760
+    while x<im.width: d.text((x,34),'BOX OUT',font=ImageFont.truetype(FN,48),fill=(255,70,55),anchor='lm'); d.text((x+290,34),'CHAMPIONSHIP BOXING',font=ImageFont.truetype(FN,34),fill=(240,225,200),anchor='lm'); x+=760
 scr('/tmp/led.png',3040,68,led)
 # ---- bowl
 FL=-1.22
@@ -180,7 +180,7 @@ for q in range(8): a=(q+.5)*math.pi/4; box((25.6*math.cos(a),CY+25.6*math.sin(a)
 def canvas_tex(path,N=2048,S=7.32):
     im=Image.new('RGB',(N,N),(196,192,183)); d=ImageDraw.Draw(im); px=N/S; c=N/2
     for r,w,colr in((1.18,.10,(150,24,28)),(1.02,.02,(150,24,28))): d.ellipse([c-r*px,c-r*px,c+r*px,c+r*px],outline=colr,width=int(w*px))
-    d.text((c,c-.03*px),'TEN COUNT',font=ImageFont.truetype(FN,int(.36*px)),fill=(28,30,36),anchor='mm'); d.text((c,c+.33*px),'CHAMPIONSHIP BOXING',font=ImageFont.truetype(FN,int(.105*px)),fill=(150,24,28),anchor='mm')
+    d.text((c,c-.03*px),'BOX OUT',font=ImageFont.truetype(FN,int(.36*px)),fill=(28,30,36),anchor='mm'); d.text((c,c+.33*px),'CHAMPIONSHIP BOXING',font=ImageFont.truetype(FN,int(.105*px)),fill=(150,24,28),anchor='mm')
     e=3.05*px; d.rectangle([0,0,N,N],outline=(26,30,44),width=int((S/2-3.12)*px)); 
     for sx,sy,q in((-1,-1,(150,24,28)),(1,1,(30,52,130))): x=c+sx*e;y=c+sy*e; d.polygon([(x,y),(x-sx*1.0*px,y),(x,y-sy*1.0*px)],fill=q)
     a=np.asarray(im,np.float32)/255; from scipy.ndimage import gaussian_filter as g; r=np.random.default_rng(2)

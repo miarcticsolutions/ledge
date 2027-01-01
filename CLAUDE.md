@@ -33,7 +33,7 @@ Make a folder with a short lowercase name and an `index.html` in it. Add a cover
 - Every game must also be playable on a flat screen, for testing.
 - Do not use the faces or names of real people.
 
-## Ten Count
+## Box Out
 
 ```
 cd ten-count/src
@@ -47,6 +47,7 @@ npm test          # needs Google Chrome
 - `campaign.js`: the ten opponents and their stats (`LADDER`), saved progress.
 - `page.html`: the page and its styles; the built script goes where `/*GAME*/` is.
 - `cast/`, `*.bin`, `*.json`, `*.jpg`: generated art. `art/` has the Python and Blender scripts that made it, for reference. They use absolute paths and the MakeHuman repo, so they need adapting before they run again. Not needed for normal changes.
+- The game was called Ten Count until 2027-01-01. The folder, cover file and save names keep the old name on purpose.
 - Settings are saved as `tencount-settings`, progress as `tencount-campaign`, in the player's browser. Do not rename these.
 
 Facts worth keeping:
