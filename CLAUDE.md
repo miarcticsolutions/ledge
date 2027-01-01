@@ -1,0 +1,56 @@
+# VR games collection
+
+Browser VR games for Apple Vision Pro (Safari, WebXR). Hosted by GitHub Pages from `main`:
+https://miarcticsolutions.github.io/ledge/ . Anything pushed to `main` goes live within a few minutes.
+
+## Games
+
+| Folder | Game | How to edit |
+|---|---|---|
+| `ten-count/` | VR boxing campaign, 10 opponents | Edit `ten-count/src/`, then build. **Never edit `ten-count/index.html` by hand.** |
+| `tabletop-blocks/` | Toy block building, VR and room view | One file, edit `index.html` directly |
+| `ledge-walk/` | Walk a skyscraper ledge | One file, edit `index.html` directly |
+
+`index.html` at the top is the home page. Covers are in `img/` (800x1000 webp, no interface in the shot).
+
+## Every time something changes
+
+1. Add a line under the game's name in `CHANGELOG.md`: date, what changed, in plain words.
+2. If a game was added, renamed or removed, update the table above, `README.md` and the home page.
+3. Keep folder names as they are. They are public links, and players' saved progress depends on the site address.
+
+## Adding a game
+
+Make a folder with a short lowercase name and an `index.html` in it. Add a cover to `img/` and one `<li>` to the home page, newest first.
+
+## Vision Pro rules
+
+- Needs `https`. Ask for `immersive-vr` with `local-floor`; `hand-tracking` is optional and the user must allow it.
+- `immersive-ar` does not work in Safari on Vision Pro. Room view uses a USDZ file and an `<a rel="ar">` link.
+- The cameras lose hands that swing wide or low. Never assume a hand is seen on every frame.
+- Read the player's height continuously, never only on the first frame: it can be wrong.
+- Players drift around the room. Re-centre the world between rounds.
+- Every game must also be playable on a flat screen, for testing.
+- Do not use the faces or names of real people.
+
+## Ten Count
+
+```
+cd ten-count/src
+npm install
+npm run build     # writes ../index.html
+npm test          # needs Google Chrome
+```
+
+- `main.js`: game loop, punch detection (`Hand`, `punchType`, `checkPunch`), rounds, menu, ladder screen. Tuning values are in `T` at the top.
+- `fighter.js`: the opponent's skeleton, stance, footwork, punches (`PUNCH`), knockdown (`LIE`).
+- `campaign.js`: the ten opponents and their stats (`LADDER`), saved progress.
+- `page.html`: the page and its styles; the built script goes where `/*GAME*/` is.
+- `cast/`, `*.bin`, `*.json`, `*.jpg`: generated art. `art/` has the Python and Blender scripts that made it, for reference. They use absolute paths and the MakeHuman repo, so they need adapting before they run again. Not needed for normal changes.
+- Settings are saved as `tencount-settings`, progress as `tencount-campaign`, in the player's browser. Do not rename these.
+
+Facts worth keeping:
+- Distance (`G.dist`) is face to face, about 0.8 m. He leans 21 cm ahead of his hips (`LEAN`).
+- Dodging: duck or sway left from hooks, sway right from uppercuts, never duck an uppercut.
+- After touching punch detection run `node test/hooks.mjs`: nearly all swings should land, and every "aimed short" row must stay at 0/40.
+- After touching his punches or distance run `node test/duck.mjs`.

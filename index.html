@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR games</title>
+<meta name="description" content="A collection of VR games that run in Safari on Apple Vision Pro, or on any screen.">
+<style>
+  :root{--paper:#f4f1ea;--ink:#16181c;--soft:#5b5f66}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.5 ui-rounded,"SF Pro Rounded","Avenir Next",system-ui,sans-serif;padding:clamp(20px,4vw,56px)}
+  main,header,footer{max-width:1400px;margin:0 auto}
+  h1{font-size:clamp(44px,8vw,104px);line-height:.95;letter-spacing:-.035em;font-weight:800;margin:0 0 14px}
+  header p{margin:0 0 clamp(24px,4vw,48px);color:var(--soft);max-width:34em}
+  ul{list-style:none;margin:0;padding:0;display:grid;gap:clamp(16px,2vw,28px);grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+  a.game{display:flex;flex-direction:column;height:100%;color:inherit;text-decoration:none;border-radius:28px;overflow:hidden;background:var(--c);transition:transform .25s ease}
+  a.game:hover{transform:translateY(-6px)}
+  a.game:focus-visible{outline:4px solid var(--ink);outline-offset:4px}
+  .game img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;object-position:50% 45%}
+  .txt{padding:20px 22px 24px;color:var(--t);flex:1;display:flex;flex-direction:column}
+  h2{font-size:clamp(26px,2.4vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px}
+  .txt p{margin:0 0 16px}
+  .how{margin-top:auto;font-weight:700;font-size:16px}
+  footer{margin-top:clamp(28px,4vw,56px);color:var(--soft);font-size:16px;max-width:1400px}
+  footer p{max-width:44em;margin:0}
+  @media(prefers-reduced-motion:reduce){a.game{transition:none}a.game:hover{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>VR games</h1>
+  <p>Open this page in Safari on Apple Vision Pro and pick a game. Every one also plays on a phone or computer.</p>
+</header>
+<main>
+  <ul>
+    <!-- One <li> per game, newest first. Folder name = its link. -->
+    <li><a class="game" href="ten-count/" style="--c:#15181f;--t:#f6efe2">
+      <img src="img/ten-count.webp" width="800" height="1000" alt="A boxer in gold gloves with his guard up in a spotlit ring">
+      <div class="txt"><h2>Ten Count</h2><p>Box ten opponents with your own fists, all the way to the world title.</p><span class="how">VR with hand tracking. 16 MB, so give it a moment.</span></div></a></li>
+    <li><a class="game" href="tabletop-blocks/" style="--c:#ffcb2e;--t:#1c2430">
+      <img src="img/tabletop-blocks.webp" width="800" height="1000" alt="A toy castle built from colored wooden blocks on a table">
+      <div class="txt"><h2>Tabletop blocks</h2><p>Snap toy blocks together, then place what you built in your real room.</p><span class="how">Hand tracking, and room view</span></div></a></li>
+    <li><a class="game" href="ledge-walk/" style="--c:#c9341a;--t:#fff">
+      <img src="img/ledge-walk.webp" width="800" height="1000" alt="A narrow red beam leading across to a rooftop, high above a city">
+      <div class="txt"><h2>Skyscraper ledge walk</h2><p>Follow a ledge along a tower, then cross the open beam. Step off and you fall.</p><span class="how">VR, by really walking</span></div></a></li>
+  </ul>
+</main>
+<footer><p>In the headset you can't see your room. Clear at least 2 metres of floor in every direction first, and stop if you feel dizzy.</p></footer>
+</body>
+</html>

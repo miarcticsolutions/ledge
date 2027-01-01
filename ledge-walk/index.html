@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Skyscraper ledge walk</title>
+<meta name="claude:search" content="A 3D height simulator for Apple Vision Pro and ordinary browsers. You walk along a narrow ledge on a skyscraper, then across a bare orange steel beam to the next tower, with traffic, birds and haze far below. Step off and you fall. Also known as a VR plank walk, fear of heights simulator or acrophobia experience.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{--ink:#14202b;--paper:#fff;--beam:#c93a12;--line:#c9d3da}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:#9cc3dc;color:var(--ink);font:16px/1.5 Overpass,"Helvetica Neue",Arial,sans-serif;overflow:hidden}
+button{font:inherit;font-weight:600;min-height:48px;border:0;border-radius:6px;padding:10px 18px;cursor:pointer;background:#e3eaef;color:var(--ink);touch-action:manipulation}
+button:hover{background:#d3dde4}button:disabled{opacity:.55;cursor:default}
+.go{background:var(--beam);color:#fff}.go:hover{background:#a92e0c}
+:focus-visible{outline:3px solid #0a63c9;outline-offset:2px}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%!important;height:100%!important;touch-action:none;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#menu{position:fixed;z-index:2;left:max(16px,3vw);bottom:max(16px,3vw);width:min(390px,calc(100vw - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--paper);border-radius:10px;padding:22px}
+h1{font-size:clamp(32px,6vw,40px);line-height:1.05;font-weight:800;margin:0 0 8px;letter-spacing:-.02em}
+#menu p{margin:0 0 14px}
+.acts{display:grid;gap:8px;margin-bottom:12px}
+#status{font-size:14px;line-height:1.4}
+label{display:grid;grid-template-columns:1fr auto;align-items:center;min-height:44px;font-size:15px;border-top:1px solid var(--line);padding:6px 0}
+label output{font-weight:600}
+input[type=range]{grid-column:1/-1;width:100%;height:28px;accent-color:var(--beam)}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--beam)}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details p{font-size:15px}
+</style>
+<main id="menu">
+<h1>Skyscraper ledge walk</h1>
+<p>Follow the ledge along the tower, then cross the open steel beam to the far roof. Step off and you fall.</p>
+<div class="acts"><button class="go" id="vr" disabled>Enter on Vision Pro</button><button id="flat" disabled>Walk on this screen</button></div>
+<p id="status" role="status">Building the city…</p>
+<details><summary>Adjust the ledge</summary>
+<label for="hgt">Height<output id="hgtO"></output><input id="hgt" type="range" min="80" max="500" step="20" value="300"></label>
+<label for="wid">Ledge width<output id="widO"></output><input id="wid" type="range" min="30" max="100" step="5" value="50"></label>
+<label for="fall">Fall when I step off<input id="fall" type="checkbox" checked></label>
+<label for="snd">Wind and heartbeat<input id="snd" type="checkbox" checked></label>
+</details>
+<details><summary>Before you walk in the headset</summary>
+<p>Clear at least 2 metres of flat floor in every direction, away from stairs, furniture and pets. Have someone stand near you: people really do lose their balance. Your real floor is flat the whole time. If you feel dizzy, close your eyes, sit down and press the Digital Crown.</p>
+</details>
+</main>
+<style>
+#hud{position:fixed;z-index:1;inset:0;pointer-events:none}
+#hud button{pointer-events:auto;background:#fff}
+#top{position:absolute;left:16px;right:16px;top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#alt{background:#fff;border-radius:6px;padding:11px 14px;font-weight:600;font-variant-numeric:tabular-nums}
+#pad{position:absolute;left:16px;right:16px;bottom:20px;display:flex;justify-content:center;gap:8px}
+#pad button{min-height:60px;user-select:none;-webkit-user-select:none;touch-action:none}
+#say{position:absolute;left:16px;right:16px;bottom:100px;text-align:center}
+#say span{display:inline-block;background:var(--ink);color:#fff;border-radius:6px;padding:9px 14px}
+#black{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+</style>
+<div id="black"></div>
+<div id="hud" hidden>
+<div id="top"><span id="alt"></span><button id="exit">Menu</button></div>
+<div id="say" role="status"></div>
+<div id="pad"><button data-k="a">Step left</button><button class="go" data-k="w" style="background:var(--beam)">Walk</button><button data-k="d">Step right</button></div>
+</div>
+<script type="module">
+const $=i=>document.getElementById(i), status=t=>$('status').textContent=t;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const opt={hgt:300,wid:50,fall:true,snd:true};
+try{Object.assign(opt,JSON.parse(localStorage.getItem('ledge')||'{}'))}catch{}
+let THREE;
+try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');start()}
+catch(e){console.error(e);status('The 3D scene could not load. Check your connection and that WebGL is on, then reload.')}
+
+function start(){
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+let seed=7;const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=THREE.MathUtils.clamp;
+
+/* ---------- renderer, player rig ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(), rig=new THREE.Group(), cam=new THREE.PerspectiveCamera(70,1,.05,6000);
+cam.rotation.order='YXZ';rig.add(cam);scene.add(rig);
+const size=()=>{if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?82:70;cam.updateProjectionMatrix()};
+addEventListener('resize',size);size();
+
+/* ---------- shared light and air ---------- */
+const sun=V(.62,.42,-.35).normalize();
+const U={uH:{value:300},uSun:{value:sun},uT:{value:0}};
+const AIR=`
+uniform vec3 uSun;uniform float uH;
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+vec3 sky(vec3 d){float y=max(d.y,0.);float s=max(dot(d,uSun),0.);
+ vec3 c=mix(vec3(.58,.70,.80),vec3(.09,.27,.60),pow(y,.55));
+ c+=vec3(1.,.62,.30)*pow(s,6.)*.32*(1.-y);c+=vec3(1.,.85,.6)*(pow(s,90.)*.5+pow(s,1800.)*9.);return c;}
+vec3 air(vec3 c,vec3 wp){vec3 v=wp-cameraPosition;float d=length(v);v/=d;
+ float f=1.-exp(-pow(d/1080.,1.7));return mix(c,sky(vec3(v.x,0.,v.z)*1.),f);}
+`;
+const TAIL=`\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`;
+const VERT=`attribute vec4 aCol;varying vec3 wp;varying vec3 nn;flat varying vec4 col;
+void main(){vec4 p=vec4(position,1.);
+#ifdef USE_INSTANCING
+p=instanceMatrix*p;
+#endif
+p=modelMatrix*p;wp=p.xyz;nn=normalize(normal);col=aCol;gl_Position=projectionMatrix*viewMatrix*p;}`;
+
+const skyM=new THREE.Mesh(new THREE.SphereGeometry(4500,32,20),new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,depthWrite:false,
+ vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec3 d;uniform float uT;${AIR}
+ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
+ float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+7.;a*=.5;}return s;}
+ void main(){vec3 v=normalize(d);vec3 c=sky(v);if(v.y>.02){vec2 q=v.xz/(v.y+.12);float k=smoothstep(.5,.82,fb(q*1.3+uT*.004))*smoothstep(.02,.22,v.y);
+ c=mix(c,vec3(.97,.94,.90),k*.75);}gl_FragColor=vec4(c,1.);${TAIL}`}));
+skyM.frustumCulled=false;skyM.renderOrder=-1;scene.add(skyM);
+
+/* ---------- towers ---------- */
+const tower=new THREE.ShaderMaterial({uniforms:U,vertexShader:VERT,fragmentShader:`varying vec3 wp;varying vec3 nn;flat varying vec4 col;${AIR}
+ float bar(float x,float w,float fw){float a=max(fw,.0001);float d=abs(fract(x)-.5);return 1.-smoothstep(.5-w-a,.5-w+a,d);}
+ void main(){vec3 n=normalize(nn);float gy=wp.y+uH;vec3 V=normalize(wp-cameraPosition);
+ float lit=max(dot(n,uSun),0.);float ao=mix(.42,1.,smoothstep(0.,150.,gy));
+ vec3 light=(vec3(1.6,1.18,.76)*lit*1.5+vec3(.27,.35,.46))*ao;vec3 c;
+ if(n.y>.5){c=vec3(.36,.36,.35)*(.95+.1*h21(floor(wp.xz*.25)))*light;}
+ else{float u=abs(n.x)>.5?wp.z:wp.x;float bay=mix(1.5,3.4,col.a),fl=3.8;vec2 g=vec2(u/bay,gy/fl);vec2 fw=fwidth(g);
+  float mu=bar(g.x,.06+.12*fract(col.a*7.),fw.x),mv=bar(g.y,.05+.2*fract(col.a*13.),fw.y);
+  float far=smoothstep(.35,1.1,max(fw.x,fw.y));float win=mix(mu*mv,.58,far);
+  vec2 id=floor(g);float rn=mix(h21(id+floor(col.xy*50.+.5)),.5,far);
+  vec3 r=reflect(V,n);r.y=abs(r.y);float fr=.28+.72*pow(1.-abs(dot(V,n)),4.);
+  vec3 gl=mix(vec3(.035,.07,.10)+.10*rn*col.rgb,sky(normalize(r+vec3(0.,.02*(rn-.5),0.))),fr)*mix(.55,1.,ao);
+  gl+=vec3(.22,.19,.14)*step(.82,rn)*(1.-far);
+  c=mix(col.rgb*light,gl,win);}
+ gl_FragColor=vec4(air(c,wp),1.);${TAIL}`});
+const box=new THREE.BoxGeometry(1,1,1);
+const N=2600,cityG=box.clone(),cityCol=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);
+cityG.setAttribute('aCol',cityCol);
+const city=new THREE.InstancedMesh(cityG,tower,N);city.frustumCulled=false;scene.add(city);
+const m4=new THREE.Matrix4(), q0=new THREE.Quaternion();
+const P=92,B=70; // block pitch and block size, metres
+const stones=[[.62,.55,.45],[.48,.30,.22],[.70,.68,.63],[.30,.35,.40],[.55,.50,.46],[.22,.27,.31],[.66,.58,.42]];
+function buildCity(H){
+ seed=7;let n=0;
+ const put=(x0,x1,y0,y1,z0,z1,c,s)=>{if(n>=N)return;m4.compose(V((x0+x1)/2,(y0+y1)/2-H,(z0+z1)/2),q0,V(x1-x0,y1-y0,z1-z0));city.setMatrixAt(n,m4);cityCol.setXYZW(n,...c,s);n++};
+ put(-B,-edge(),0,H+58,-10,60,[.60,.55,.48],.52);               // the tower you walk around
+ put(-B,0,0,H-.35,-102,-32,[.50,.32,.24],.8);                    // the far tower
+ put(-60,-20,H-.4,H+26,-95,-52,[.50,.32,.24],.8);
+ for(let i=-11;i<=11;i++)for(let k=-11;k<=11;k++){
+  if(i===0&&(k===0||k===-1))continue;
+  const x=-B+i*P,z=-10+k*P,near=Math.hypot(i,k),split=R()<.55?2:1,sy=R()<.4?2:1;
+  for(let a=0;a<split;a++)for(let b=0;b<sy;b++){
+   const w=B/split,d=B/sy,x0=x+a*w+1,x1=x+(a+1)*w-1,z0=z+b*d+1,z1=z+(b+1)*d-1;
+   let h=lerp(.12,.62,R()*R()+R()*.25)*Math.max(H,160)*(near>7?.7:1);
+   if(R()<.09&&near>1.5)h=H*lerp(.95,1.3,R());
+   const c=stones[R()*stones.length|0],s=R();
+   if(h>70&&R()<.6){const base=h*lerp(.35,.65,R()),e=lerp(4,9,R());put(x0,x1,0,base,z0,z1,c,s);put(x0+e,x1-e,base,h,z0+e,z1-e,c,s)
+     if(near<6)put(x0+e+4,x0+e+10,h,h+5,z0+e+4,z0+e+12,[.4,.4,.4],s)}
+   else{put(x0,x1,0,h,z0,z1,c,s);if(near<6){put(x0+5,x0+13,h,h+4,z0+5,z0+11,[.42,.42,.42],s);put(x1-12,x1-7,h,h+3,z1-14,z1-6,[.5,.5,.48],s)}}
+  }}
+ city.count=n;city.instanceMatrix.needsUpdate=cityCol.needsUpdate=true;
+}
+
+/* ---------- streets ---------- */
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:U,vertexShader:VERT.replace('attribute vec4 aCol;','').replace('col=aCol','col=vec4(0.)'),
+ fragmentShader:`varying vec3 wp;varying vec3 nn;flat varying vec4 col;${AIR}
+ float ln(float x,float c,float w){float f=fwidth(x);return 1.-smoothstep(w,w+f*1.5,abs(x-c));}
+ void main(){vec2 p=vec2(mod(wp.x,92.),mod(wp.z+32.,92.)); // 0..22 is road
+ float rx=step(p.x,22.),rz=step(p.y,22.);float road=max(rx,rz);
+ vec3 c=vec3(.42,.41,.39);
+ vec3 as=vec3(.105,.11,.12)*(.9+.2*h21(floor(wp.xz*.7)));
+ float walk=(rx*(1.-rz))*(step(p.x,4.)+step(18.,p.x))+(rz*(1.-rx))*(step(p.y,4.)+step(18.,p.y));
+ float m=0.,yel=0.;
+ if(rx>.5&&rz<.5){yel=ln(p.x,10.8,.09)+ln(p.x,11.2,.09);m=(ln(p.x,7.4,.08)+ln(p.x,14.6,.08))*step(.5,fract(wp.z/6.));
+  float cw=max(step(22.8,p.y)*step(p.y,26.),step(88.,p.y)*step(p.y,91.2));m=max(m*(1.-cw),cw*step(.5,fract(p.x/1.3)));yel*=1.-cw;}
+ if(rz>.5&&rx<.5){yel=ln(p.y,10.8,.09)+ln(p.y,11.2,.09);m=(ln(p.y,7.4,.08)+ln(p.y,14.6,.08))*step(.5,fract(wp.x/6.));
+  float cw=max(step(22.8,p.x)*step(p.x,26.),step(88.,p.x)*step(p.x,91.2));m=max(m*(1.-cw),cw*step(.5,fract(p.y/1.3)));yel*=1.-cw;}
+ c=mix(c,as,road);c=mix(c,vec3(.72,.70,.64),clamp(m,0.,1.));c=mix(c,vec3(.75,.48,.08),clamp(yel,0.,1.));c=mix(c,vec3(.44,.43,.41),clamp(walk,0.,1.));
+ gl_FragColor=vec4(air(c*vec3(.98,.95,.92),wp),1.);${TAIL}`}));
+scene.add(ground);
+
+/* small shaded objects: trees, cars */
+const plain=new THREE.ShaderMaterial({uniforms:U,vertexShader:VERT.replace('nn=normalize(normal)','nn=normalize(normal)'),
+ fragmentShader:`varying vec3 wp;varying vec3 nn;flat varying vec4 col;${AIR}void main(){float l=max(dot(normalize(nn),uSun),0.);vec3 c=col.rgb*(vec3(.52,.60,.70)+vec3(1.3,1.,.7)*l);gl_FragColor=vec4(air(c,wp),1.);${TAIL}`});
+function flock(geo,n){const g=geo.clone(),a=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);g.setAttribute('aCol',a);const m=new THREE.InstancedMesh(g,plain,n);m.frustumCulled=false;scene.add(m);return[m,a]}
+const [trees,tCol]=flock(new THREE.IcosahedronGeometry(1,1),900);
+const [cars,cCol]=flock(box,300);
+const carList=[];seed=21;
+const paint=[[.75,.75,.74],[.06,.07,.08],[.85,.52,.05],[.85,.52,.05],[.5,.06,.05],[.1,.2,.4],[.35,.37,.39]];
+for(let i=0;i<300;i++){const bus=R()<.07;carList.push({ax:i%2,st:(R()*7|0)-3,lane:R()*4|0,s:(R()-.5)*640,v:lerp(6,13,R()),l:bus?11:4.5,h:bus?3.1:1.5});cCol.setXYZW(i,...(bus?[.8,.8,.78]:paint[R()*paint.length|0]),1)}
+function buildTrees(H){seed=33;let n=0;for(let i=-3;i<=3;i++)for(let k=-3;k<=3;k++)for(let j=0;j<9;j++)for(const ax of[0,1]){
+ const a=6+j*7.6,x=ax?-B+i*P+a:i*P+2.4,z=ax?-32+k*P+2.4:-10+k*P+a,r=lerp(1.8,3,R());m4.compose(V(x,-H+3.6,z),q0,V(r,r*1.15,r));trees.setMatrixAt(n,m4);
+ const g=lerp(.7,1.2,R());tCol.setXYZW(n++,.11*g,.21*g,.07*g,1)}
+ trees.count=n;trees.instanceMatrix.needsUpdate=tCol.needsUpdate=true}
+function moveCars(dt,H){for(let i=0;i<carList.length;i++){const c=carList[i],o=[5.8,9.2,12.9,16.4][c.lane],dir=c.lane<2?1:-1;c.s+=dir*c.v*dt;if(Math.abs(c.s)>320)c.s=-dir*320;
+ if(c.ax)m4.compose(V(c.st*P+o,-H+c.h/2+.2,c.s),q0,V(1.95,c.h,c.l));else m4.compose(V(c.s,-H+c.h/2+.2,-32+c.st*P+22-o),q0,V(c.l,c.h,1.95));cars.setMatrixAt(i,m4)}cars.instanceMatrix.needsUpdate=true}
+
+/* ---------- the ledge, the beam, the far roof ---------- */
+const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+const rough=(base,sp,extra)=>cv(512,512,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){g.fillStyle=`rgba(${R()<.5?'0,0,0':'255,255,255'},${R()*sp})`;const s=R()*3;g.fillRect(R()*w,R()*h,s,s)}extra?.(g,w,h)});
+const concrete=rough('#a9a39a',.16,(g,w,h)=>{for(let i=0;i<26;i++){const x=R()*w,y=R()*h,r=20+R()*70,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(50,45,38,.16)');q.addColorStop(1,'rgba(50,45,38,0)');g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r)}
+ g.strokeStyle='rgba(40,34,28,.6)';for(let i=0;i<3;i++){g.lineWidth=1+R();g.beginPath();let x=R()*w,y=R()*h;g.moveTo(x,y);for(let j=0;j<12;j++)g.lineTo(x+=R()*30-15,y+=R()*22);g.stroke()}g.fillStyle='rgba(30,26,22,.75)';g.fillRect(0,0,w,5)});
+const steel=rough('#c8441c',.10,(g,w,h)=>{for(let i=0;i<60;i++){g.fillStyle=`rgba(70,32,18,${.15+R()*.4})`;g.beginPath();g.ellipse(R()*w,R()*h,1+R()*9,1+R()*16,0,0,7);g.fill()}});
+for(const t of[concrete,steel])t.wrapS=t.wrapT=THREE.RepeatWrapping;
+scene.add(new THREE.HemisphereLight(0xbcd6ea,0x6d6a66,1.7));const dl=new THREE.DirectionalLight(0xffdcae,3);dl.position.copy(sun).multiplyScalar(50);scene.add(dl);
+const mC=new THREE.MeshStandardMaterial({map:concrete,roughness:.95}),mS=new THREE.MeshStandardMaterial({map:steel,roughness:.55,metalness:.15}),mD=new THREE.MeshStandardMaterial({color:0x2c3338,roughness:.6}),mBolt=new THREE.MeshStandardMaterial({color:0x8f3214,roughness:.5});
+const edge=()=>opt.wid/200, beamHalf=()=>opt.wid/200*.8;
+let walk=null;
+function slab(x0,x1,y0,y1,z0,z1,mat,parent){ // box with textures in real metres
+ const g=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;
+ for(let i=0;i<p.count;i++){const x=p.getX(i)+(x0+x1)/2,y=p.getY(i),z=p.getZ(i)+(z0+z1)/2;Math.abs(n.getY(i))>.5?u.setXY(i,x/1.4,z/1.4):Math.abs(n.getX(i))>.5?u.setXY(i,y/1.4,z/1.4):u.setXY(i,x/1.4,y/1.4)}
+ const m=new THREE.Mesh(g,mat);m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);parent.add(m);return m}
+function buildWalk(){
+ if(walk){walk.traverse(o=>o.geometry?.dispose());scene.remove(walk)}
+ walk=new THREE.Group();scene.add(walk);const e=edge(),b=beamHalf();
+ slab(-e-.1,e,-.22,0,-10.15,14,mC,walk);slab(-e-.1,e-.1,-.36,-.22,-10.1,14,mC,walk);
+ slab(-b,b,-.03,0,-32,-10.15,mS,walk);slab(-.02,.02,-.42,-.03,-32,-10,mS,walk);slab(-b,b,-.46,-.42,-32,-10,mS,walk);
+ slab(-b*.9,b*.9,-.5,-.36,-10.3,-9.7,mD,walk);
+ slab(-6,2.5,-.35,0,-41,-32,mC,walk);
+ for(const [x0,x1,z0,z1]of[[-6,2.5,-41,-40.9],[2.4,2.5,-41,-33]]){slab(x0,x1,1.02,1.08,z0,z1,mD,walk);slab(x0,x1,.5,.53,z0,z1,mD,walk)}
+ for(let i=0;i<=5;i++)slab(-6+i*1.68,-5.95+i*1.68,0,1.05,-40.97,-40.92,mD,walk);for(let i=0;i<5;i++)slab(2.43,2.48,0,1.05,-33.05-i*1.9,-33-i*1.9,mD,walk);
+ const nb=Math.floor(22/.45)*2,bolts=new THREE.InstancedMesh(new THREE.SphereGeometry(.011,8,5,0,6.3,0,1.57),mBolt,nb);
+ for(let i=0;i<nb;i++){m4.makeTranslation((i%2?1:-1)*(b-.035),0,-10.3-(i>>1)*.45);bolts.setMatrixAt(i,m4)}walk.add(bolts);
+ city.count&&buildCity(opt.hgt)}
+
+/* contact shadow under the walker */
+const blobT=cv(128,128,(g)=>{const q=g.createRadialGradient(64,64,4,64,64,62);q.addColorStop(0,'rgba(0,0,0,.6)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,128,128)});
+const blob=new THREE.Mesh(new THREE.PlaneGeometry(.42,.5).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false}));blob.position.y=.006;scene.add(blob);
+
+/* mist and birds between you and the street */
+const mistT=cv(256,256,(g)=>{for(let i=0;i<34;i++){const a=R()*6.3,d=R()*66,x=128+Math.cos(a)*d,y=128+Math.sin(a)*d*.6,r=18+R()*40,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(255,250,244,.16)');q.addColorStop(1,'rgba(255,250,244,0)');g.fillStyle=q;g.fillRect(0,0,256,256)}});
+const mist=[];for(let i=0;i<9;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:mistT,transparent:true,depthWrite:false,opacity:.5}));s.scale.set(110+R()*90,50+R()*40,1);s.userData={x:R()*500-250,z:-R()*340+60,y:.32+R()*.3};mist.push(s);scene.add(s)}
+const wing=new THREE.BufferGeometry();wing.setAttribute('position',new THREE.Float32BufferAttribute([0,0,-.16,.34,.03,-.05,0,0,.14,.34,.03,-.05,.72,0,.14,0,0,.14],3));
+const bm=new THREE.MeshBasicMaterial({color:0xe9e6e0,side:THREE.DoubleSide}),birds=[];
+for(let i=0;i<12;i++){const g=new THREE.Group(),l=new THREE.Mesh(wing,bm),r=new THREE.Mesh(wing,bm);l.scale.x=-1;const bd=new THREE.Mesh(new THREE.ConeGeometry(.07,.6,6).rotateX(-Math.PI/2),bm);g.add(l,r,bd);scene.add(g);birds.push({g,l,r,rad:7+R()*16,y:-5-R()*28,p:R()*6.3,w:.3+R()*.22,f:7+R()*3})}
+
+/* ---------- headset overlays ---------- */
+const veil=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),new THREE.MeshBasicMaterial({color:0,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false}));veil.renderOrder=99;veil.visible=false;cam.add(veil);
+const nC=document.createElement('canvas');nC.width=1024;nC.height=200;const nT=new THREE.CanvasTexture(nC);nT.colorSpace=THREE.SRGBColorSpace;
+const note=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.215),new THREE.MeshBasicMaterial({map:nT,transparent:true,depthTest:false,toneMapped:false}));note.position.set(0,-.12,-1.6);note.renderOrder=100;note.visible=false;cam.add(note);
+let noteEnd=0,said='';
+function say(t,s=4){noteEnd=clock+s;if(t===said)return;said=t;$('say').textContent='';if(t){const e=document.createElement('span');e.textContent=t;$('say').append(e)}
+ const g=nC.getContext('2d');g.clearRect(0,0,1024,200);if(t){g.fillStyle='#14202b';g.beginPath();g.roundRect(0,0,1024,200,28);g.fill();g.fillStyle='#fff';g.font='600 46px Overpass,Helvetica,Arial';g.textAlign='center';g.textBaseline='middle';
+ const w=t.split(' '),L=[''];for(const x of w){if(g.measureText(L.at(-1)+x).width>930)L.push('');L[L.length-1]+=x+' '}L.forEach((l,i)=>g.fillText(l.trim(),512,100+(i-(L.length-1)/2)*58))}nT.needsUpdate=true}
+const dark=o=>{veil.material.opacity=o;veil.visible=o>0&&renderer.xr.isPresenting;$('black').style.opacity=renderer.xr.isPresenting?0:o};
+
+/* ---------- sound ---------- */
+let ac,wG,wF,sG,master;
+function sound(){if(!ac){try{ac=new (window.AudioContext||webkitAudioContext)()}catch{return}
+ const b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ master=ac.createGain();master.connect(ac.destination);const src=()=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.start(0,Math.random()*3);return s};
+ wF=ac.createBiquadFilter();wF.type='bandpass';wF.Q.value=.9;wF.frequency.value=380;wG=ac.createGain();wG.gain.value=0;src().connect(wF).connect(wG).connect(master);
+ const lf=ac.createBiquadFilter();lf.type='lowpass';lf.frequency.value=130;sG=ac.createGain();sG.gain.value=.10;src().connect(lf).connect(sG).connect(master)}
+ ac.resume?.().catch(()=>{});master.gain.value=opt.snd?1:0}
+function thud(f,v,len){if(!ac||!opt.snd)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.45,t+len);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(master);o.start(t);o.stop(t+len)}
+
+/* ---------- walking and falling ---------- */
+let mode='menu',clock=0,yaw=0,pitch=0,px=0,pz=0,vx=0,fallT=-1,fallV=0,off=0,wake=0,settle=0,beat=0,stepD=0,done=false,pinch=0;
+const keys={},last=V(0,0,0),head=V(0,0,0),euler=new THREE.Euler(0,0,0,'YXZ');
+const limits=z=>z>-10?[-99,edge()]:z>-32?[-beamHalf(),beamHalf()]:[-6,2.5];
+function placeHead(x,z){ // put the tracked head over a point on the ledge, facing along it
+ euler.setFromQuaternion(cam.quaternion,'YXZ');rig.rotation.y=-euler.y;const p=cam.position.clone().applyAxisAngle(V(0,1,0),rig.rotation.y);rig.position.set(x-p.x,0,z-p.z)}
+function respawn(){const z=pzNow()<-10?-9.2:0;fallT=-1;off=0;vx=0;if(renderer.xr.isPresenting)placeHead(0,z);else{px=0;pz=z;yaw=0;pitch=-.35}wake=1;last.set(0,0,z);say(z?'Back at the start of the beam.':'Back on the ledge.')}
+const pzNow=()=>renderer.xr.isPresenting?head.z:pz;
+function menuView(){mode='menu';$('menu').hidden=false;$('hud').hidden=true;fallT=-1;dark(0);wake=0;for(const k in keys)keys[k]=0;if(wG)wG.gain.value=0;if(master)master.gain.value=0}
+function flat(){sound();mode='flat';$('menu').hidden=true;$('hud').hidden=false;px=vx=0;pz=0;yaw=0;pitch=-.3;done=false;fallT=-1;wake=1;last.set(0,0,0);say(matchMedia('(pointer:coarse)').matches?'Hold Walk. Drag to look down.':'Hold W or ↑ to walk, A and D to balance. Drag to look down.',7)}
+
+let tick=performance.now();
+renderer.setAnimationLoop(now=>{
+ const dt=Math.min((now-tick)/1000||0,.05);tick=now;clock+=dt;U.uT.value=clock;const xr=renderer.xr.isPresenting,H=opt.hgt;
+ if(xr){
+  if(settle>0){if(cam.position.y>.2&&--settle===0){placeHead(0,0);wake=1;last.set(0,0,0);say('Walk with your real feet. Pinch and hold to glide further.',8)}}
+  cam.getWorldPosition(head);
+  if(pinch>0&&fallT<0&&!settle){const d=cam.getWorldDirection(V(0,0,0)),z=clamp(head.z+(d.z<.25?-1:1)*.75*dt,-39.5,8);rig.position.z+=z-head.z}
+  if(!settle&&Math.hypot(cam.position.x,cam.position.z)>1.15&&fallT<0)say('Edge of your safe area. Step back, then pinch and hold to glide.',1);
+ }else if(mode==='flat'){
+  if(fallT<0){const f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0);
+   pz=clamp(pz-f*1.15*dt,-39.5,8);const gust=calm||pz<-32?0:(Math.sin(clock*.9)+Math.sin(clock*.37+2))*(pz<-10?.075:.03);
+   vx+=((s*.55+gust)-vx)*Math.min(1,dt*4);px+=vx*dt;if(pz>-10)px=Math.max(px,-edge()+.12);if(pz<=-32)px=clamp(px,-5.7,2.2)}
+  const mv=keys.w||keys.s,bob=calm?0:mv?Math.sin(clock*7.5)*.018:Math.sin(clock*1.6)*.006;
+  rig.rotation.y=0;rig.position.set(px,fallT<0?0:rig.position.y,pz);cam.position.set(0,1.65+bob,0);
+  cam.rotation.set(pitch-(fallT>0&&!calm?Math.min(fallT*.5,.7):0),yaw,calm?0:-vx*.12+Math.sin(clock*1.1)*.006);head.set(px,1.65,pz);
+ }else{
+  const t=calm?0:clock;rig.rotation.y=0;rig.position.set(0,0,-8.6);cam.position.set(.05,1.65,0);cam.rotation.set((innerWidth<600?-.62:-.52)+Math.sin(t*.25)*.05,(innerWidth>800?.13:0)+Math.sin(t*.17)*.05,0);head.set(0,1.65,-8.6);
+ }
+ /* on the ledge? */
+ const [lo,hi]=limits(head.z),gap=Math.min(head.x-lo,hi-head.x),live=mode!=='menu'&&!settle;
+ if(live&&fallT<0){
+  const lean=xr?.26:.04;off=gap<-lean?off+dt:0;
+  if(off>(xr?.45:.12)){if(opt.fall){fallT=0;fallV=0;say('')}else if(!xr)px=clamp(px,lo,hi);else say('You are off the ledge. Step back.',1)}
+  const moved=Math.hypot(head.x-last.x,head.z-last.z);if(moved>.62){last.copy(head);thud(head.z<-10&&head.z>-32?190:85,.22,.12)}
+  if(!done&&head.z<-33){done=true;say('You made it across. Turn around and walk back.',8)}
+ }
+ if(fallT>=0){fallT+=dt;fallV+=9.81*dt;rig.position.y-=fallV*dt;
+  // the headset drop is short and fades early, so a standing person keeps their balance
+  const a=xr||calm?.35:2.6,b=xr||calm?1:3.4;dark(clamp((fallT-a)/(b-a),0,1));if(fallT>b+.5||rig.position.y<-H+4){rig.position.y=0;respawn()}}
+ else if(wake>0){wake=Math.max(0,wake-dt*1.4);dark(wake)}
+ if(xr&&settle)dark(1);
+ blob.position.x=head.x;blob.position.z=head.z;blob.visible=fallT<0&&gap>-.05;
+ note.visible=xr&&clock<noteEnd&&!!said;if(clock>noteEnd&&said)say('',0);
+ /* world motion */
+ moveCars(dt,H);
+ for(const s of mist){const u=s.userData;u.x+=dt*2.2;if(u.x>260)u.x=-260;s.position.set(u.x,-H*u.y-12,u.z);s.visible=H>140}
+ for(const b of birds){const a=clock*b.w+b.p;b.g.position.set(5+Math.cos(a)*b.rad,b.y+Math.sin(a*2)*1.2,-20+Math.sin(a)*b.rad);b.g.rotation.y=-a-Math.PI;const f=Math.sin(clock*b.f+b.p)*.55*Math.max(.15,Math.sin(clock*.6+b.p));b.r.rotation.z=f;b.l.rotation.z=-f}
+ cam.getWorldPosition(skyM.position);
+ if(ac&&live){const g=.55+.45*Math.sin(clock*.5)*Math.sin(clock*.23+1),fs=fallT>0?Math.min(fallT,2):0;wG.gain.setTargetAtTime(.10+.16*g+fs*.35,ac.currentTime,.2);wF.frequency.setTargetAtTime(260+300*g+fs*700,ac.currentTime,.3);
+  const fear=clamp(1-gap/.3,0,1);if(clock>beat&&fallT<0){beat=clock+lerp(1.05,.5,fear);const v=.12+.4*fear;thud(62,v,.16);setTimeout(()=>thud(50,v*.7,.18),190)}}
+ if(mode==='flat')$('alt').textContent=Math.max(0,Math.round(H+rig.position.y))+' m up';
+ renderer.render(scene,cam)});
+
+/* ---------- controls ---------- */
+const K={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',w:'w',a:'a',s:'s',d:'d'};
+addEventListener('keydown',e=>{const k=K[e.key]||K[e.key.toLowerCase()];if(mode==='flat'){if(k){keys[k]=1;e.preventDefault()}if(e.key==='Escape')menuView()}});
+addEventListener('keyup',e=>{const k=K[e.key]||K[e.key.toLowerCase()];if(k)keys[k]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+for(const b of $('pad').children){const k=b.dataset.k,up=()=>keys[k]=0;b.onpointerdown=e=>{keys[k]=1;try{b.setPointerCapture(e.pointerId)}catch{}};b.onpointerup=b.onpointercancel=b.onlostpointercapture=up;b.oncontextmenu=e=>e.preventDefault()}
+let drag=null;const el=renderer.domElement;
+el.onpointerdown=e=>{drag=[e.clientX,e.clientY];try{el.setPointerCapture(e.pointerId)}catch{}};el.onpointerup=el.onpointercancel=()=>drag=null;
+el.onpointermove=e=>{if(!drag||mode!=='flat')return;yaw+=(e.clientX-drag[0])*.0042;pitch=clamp(pitch+(e.clientY-drag[1])*.0042,-1.5,1.2);drag=[e.clientX,e.clientY]};
+$('flat').onclick=flat;$('exit').onclick=menuView;
+
+/* settings */
+const showOpt=()=>{$('hgtO').textContent=opt.hgt+' m';$('widO').textContent=opt.wid+' cm';$('hgt').value=opt.hgt;$('wid').value=opt.wid;$('fall').checked=opt.fall;$('snd').checked=opt.snd};
+const apply=()=>{U.uH.value=opt.hgt;ground.position.y=-opt.hgt;buildCity(opt.hgt);buildTrees(opt.hgt);buildWalk()};
+$('hgt').oninput=e=>{opt.hgt=+e.target.value;save()};$('wid').oninput=e=>{opt.wid=+e.target.value;save()};
+$('hgt').onchange=$('wid').onchange=apply;
+$('fall').onchange=e=>{opt.fall=e.target.checked;save()};$('snd').onchange=e=>{opt.snd=e.target.checked;save()};
+function save(){showOpt();try{localStorage.setItem('ledge',JSON.stringify(opt))}catch{}}
+showOpt();apply();
+
+/* ---------- Vision Pro ---------- */
+$('flat').disabled=false;
+const framed=self!==top,help=framed?'Headset mode is blocked inside this preview. Open the page from its own web address in Safari on Vision Pro.':isSecureContext?'No headset found in this browser. Open this page in Safari on Vision Pro to walk it for real.':'Headset mode needs a web address that starts with https.';
+(async()=>{let ok=false;try{ok=!!await navigator.xr?.isSessionSupported('immersive-vr')}catch{}
+ $('vr').disabled=!ok;status(ok?'Headset ready. Stand in the middle of your clear space before you enter.':help)})();
+$('vr').onclick=async()=>{sound();$('vr').disabled=true;try{
+ const s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});
+ s.addEventListener('selectstart',()=>pinch++);s.addEventListener('selectend',()=>pinch=Math.max(0,pinch-1));
+ s.addEventListener('end',()=>{pinch=0;settle=0;rig.position.set(0,0,0);menuView();$('vr').disabled=false;setTimeout(size,50)});
+ mode='xr';settle=20;done=false;fallT=-1;$('menu').hidden=true;await renderer.xr.setSession(s)}
+ catch(e){console.error(e);menuView();$('vr').disabled=false;status(framed?help:'The headset did not start: '+(e.message||e.name))}};
+window.__ledge={get s(){return{mode,px,pz,fallT,head:head.toArray()}},set(o){if('px'in o)px=o.px;if('pz'in o)pz=o.pz;if('pitch'in o)pitch=o.pitch;if('yaw'in o)yaw=o.yaw}};
+}
+</script>
+</body></html>

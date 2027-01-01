@@ -1,0 +1,23 @@
+# Change log
+
+Newest first. One line per change.
+
+## Collection
+- 2027-01-01: Repo became a collection, with a home page and one folder per game. Recovered Ledge walk and Tabletop blocks from the repo's history.
+
+## Ten Count
+- 2027-01-01: Distance now measured face to face (about 0.77 m, was 0.5 to 0.6 m) with a Distance slider. Hooks go around a high guard.
+- 2027-01-01: Opponents keep their size and follow the player. Height is read continuously.
+- 2027-01-01: Ducking works against jabs, crosses and hooks.
+- 2027-01-01: Bruises and swelling appear where punches land.
+- 2027-01-01: Campaign with ten opponents, title fight and belt.
+- 2027-01-01: Settings for health, rounds and round length.
+- 2027-01-01: Hooks and uppercuts recognised when the headset loses the hand. Audience removed. New knockdown.
+- 2026-12-31: Realistic fighter, arena and boxing movement.
+- 2026-12-31: First prototype.
+
+## Tabletop blocks
+- 2027-01-01: First upload.
+
+## Skyscraper ledge walk
+- 2027-01-01: First upload.
