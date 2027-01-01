@@ -10,12 +10,15 @@ function basis(d,n){const y=d.clone().normalize(),x=n.clone().addScaledVector(y,
 
 // Body language of each punch. Yaw is in degrees: negative brings his left side forward, positive his right.
 //  hip/spine yaw, forward lean, side bend, pelvis x/y/z shift, rear heel lift
-// step: how far he steps in. late: when in the punch the elbow turns over. follow: where the fist carries on after contact
+// bend: elbow angle at contact (180 is straight). He steps to whatever range gives that angle, so an arm is never crammed or over-stretched.
+// ctrl: how far the path bows away from a straight line. elbow: where the elbow points. up: where the back of the hand faces at contact
+// carry: how much the turning chest swings the fist sideways before the arm unfolds
+// turn: when in the punch the fist turns over. lunge: how far he travels in with it. follow: where the fist carries on after contact. back: seconds to bring it home
 export const PUNCH={
-  jab:     {arm:0,tell:{hip:5,sp:6,lean:3,side:1,p:[0,-.018,-.02],heel:18},hit:{hip:-10,sp:-20,lean:4,side:3,p:[.01,-.025,.035],heel:38},ctrl:[0,-.01,0],elbow:[.55,-.8,0],fwd:[-.03,.0,1],up:[.25,1,0],late:.55,time:.16,hand:[.085,-.085,.15],follow:[0,0,.01],close:.45,step:.01,pow:.8},
-  cross:   {arm:1,tell:{hip:-10,sp:-9,lean:3,side:3,p:[-.035,-.03,-.03],heel:10},hit:{hip:50,sp:30,lean:8,side:-6,p:[.04,-.045,.03],heel:58},ctrl:[0,-.015,0],elbow:[-.55,-.8,0],fwd:[.05,0,1],up:[-.25,1,0],late:.55,time:.19,hand:[-.095,-.09,.09],follow:[0,-.01,.02],close:.45,step:.01,pow:1.15},
-  hook:    {arm:0,tell:{hip:22,sp:18,lean:8,side:-9,p:[.05,-.06,.02],heel:15},hit:{hip:-18,sp:-32,lean:5,side:4,p:[-.02,-.02,.17],heel:42},ctrl:[.27,.02,-.03],elbow:[1,.16,-.5],fwd:[-.92,.02,.38],up:[.1,1,.1],late:.0,time:.22,hand:[.185,-.10,.10],follow:[-.13,-.01,.0],close:1,step:.08,pow:1.25},
-  uppercut:{arm:1,tell:{hip:-14,sp:-12,lean:15,side:12,p:[-.04,-.12,.04],heel:12},hit:{hip:46,sp:26,lean:-5,side:-5,p:[.03,.015,.16],heel:60},ctrl:[-.03,-.23,.07],elbow:[-.2,-1,-.35],fwd:[.05,.90,.42],up:[-.05,-.42,.9],late:.0,time:.22,hand:[-.15,-.36,.12],follow:[.01,.10,-.01],close:1,step:.08,pow:1.3}
+  jab:     {arm:0,tell:{hip:4,sp:5,lean:2,side:1,p:[0,-.018,-.02],heel:18},hit:{hip:-8,sp:-20,lean:3,side:2,p:[.005,-.025,.04],heel:38},bend:160,ctrl:[.012,-.012,0],elbow:[.5,-1,0],up:[.3,1,0],turn:.45,ease:1.5,carry:.2,time:.16,hand:[.088,-.075,.150],follow:[0,0,.015],lunge:.07,back:.24,pow:.8},
+  cross:   {arm:1,tell:{hip:-8,sp:-9,lean:2,side:2,p:[-.03,-.03,-.03],heel:10},hit:{hip:44,sp:30,lean:6,side:-5,p:[.03,-.045,.04],heel:58},bend:157,ctrl:[-.012,-.016,0],elbow:[-.5,-1,0],up:[-.3,1,0],turn:.45,ease:1.35,carry:.2,time:.19,hand:[-.080,-.080,.125],follow:[0,-.01,.02],lunge:.08,back:.30,pow:1.15},
+  hook:    {arm:0,tell:{hip:24,sp:24,lean:6,side:-7,p:[.04,-.055,.0],heel:15},hit:{hip:-2,sp:-8,lean:4,side:3,p:[-.015,-.03,.05],heel:42},bend:96,ctrl:[.085,.0,.0],elbow:[1,.10,-.35],up:[.1,1,.1],turn:.0,ease:1.35,carry:.4,time:.22,hand:[.165,-.085,.135],follow:[-.11,-.005,-.015],lunge:.07,back:.34,pow:1.25},
+  uppercut:{arm:1,tell:{hip:-10,sp:-14,lean:9,side:9,p:[-.035,-.10,.0],heel:12},hit:{hip:38,sp:24,lean:-1,side:-4,p:[.02,-.02,.06],heel:60},bend:80,ctrl:[-.01,-.17,.035],elbow:[-.25,-1,-.15],up:[-.08,-.45,.9],turn:.0,ease:1.35,carry:.25,time:.22,hand:[-.125,-.315,.15],follow:[.01,.085,-.02],lunge:.07,back:.34,pow:1.3}
 };
 // how he ends up on the canvas: flat on his back, head rolled to one side, one leg long and one knee fallen outward
 export const LIE={pel:.070,pitch:-88.5,spine:-1,head:-15,headYaw:38,headRoll:-4,foot:[[.17,.072,.985],[-.31,.070,.80]],splay:[-34,58],knee:[[.35,1,0],[-1,.10,0]]};
@@ -23,7 +26,8 @@ const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // eased keyframes: [time,value] pairs
 const keys=(x,k)=>{for(let i=1;i<k.length;i++)if(x<=k[i][0]){const u=sm(k[i-1][0],k[i][0],x);return k[i-1][1]+(k[i][1]-k[i-1][1])*u;}return k[k.length-1][1];};
 
-const ORIGIN=V(),LEAN=.21;   // how far his face sits ahead of his hips in stance
+const WRIST=7;       // degrees a laced and taped cuff lets the wrist tilt; more than this and the forearm comes through it
+const ORIGIN=V(),GLOVE=.098,LEAN=.21;   // how far his face sits ahead of his hips in stance
 const TALL=0.8779;   // leg length of the fighter the stance was tuned on
 export class Fighter{
   constructor(rig){
@@ -31,12 +35,13 @@ export class Fighter{
     this.bones=rig.names.map(n=>{const b=new THREE.Bone();b.name=n;return b;});this.bones.forEach((b,i)=>{const p=this.par[i];if(p>=0)this.bones[p].add(b);});
     this.root=new THREE.Group();this.root.add(this.bones[0]);this.G=this.names.map(Q);this.style={slip:.5,pace:1};this.puff=[0,0];this.setHeads(rig.heads);
     this.s=1;this.hip=new Spring(7,2.6,.85);this.sp=new Spring(3,3,.8);this.hd=new Spring(3,3.2,.42);this.hp=new Spring(3,3,.6);
-    this.hand=[0,1].map(()=>new Spring(3,4.2,.82));this.gl=[0,1].map(()=>({q:Q(),pos:V(),fwd:V(0,1,0)}));this.dodge=new Spring(3,2.4,.95);
+    this.hand=[0,1].map(()=>new Spring(3,4.2,.82));this.ret=[null,null];this.adv=0;this.hv=V();this.tilt=[1,1];this.up=[V(.8,-.1,.58),V(-.8,-.1,.58)];this.gl=[0,1].map(()=>({q:Q(),pos:V(),fwd:V(0,1,0)}));this.dodge=new Spring(3,2.4,.95);
     this.home=V();this.yaw=0;this.feet=[0,1].map(()=>({p:V(),from:V(),to:V(),t:1,yaw:0,lift:0}));this.goal=V();this.goalT=0;this.dg=[0,0,0];this.dgT=1;
     this.t=0;this.act=null;this.blink=1;this.wince=0;this.fall=0;this.fallV=0;this.win=0;this.fresh=true;this.heel=[14,24];this.guard=[V(),V()];this.look=V();
   }
   // joint positions differ from man to man
   setHeads(heads){
+    this.reachOf={};
     this.H=heads.map(h=>V(h[0],h[1]+.833,h[2]));this.P=this.H.map(h=>h.clone());this.bones.forEach((b,i)=>{const p=this.par[i];b.position.copy(this.H[i]);if(p>=0)b.position.sub(this.H[p]);});
     const H=n=>this.H[this.ix[n]];
     this.limb=[0,1].map(k=>{const s=k?'.R':'.L',a=H('upperarm01'+s),e=H('lowerarm01'+s),w=H('wrist'+s),h=H('upperleg01'+s),kn=H('lowerleg01'+s),f=H('foot'+s),t=H('toe1-1'+s);
@@ -45,6 +50,12 @@ export class Fighter{
         M1:h.distanceTo(kn),M2:kn.distanceTo(f),rt:basis(kn.clone().sub(h),ln).invert(),rs:basis(f.clone().sub(kn),ln).invert(),ball:t.clone().sub(f),toe:t.y};});
     this.tall=this.limb[0].M1+this.limb[0].M2;this.legs0??=null;
   }
+  // where the punching shoulder will be at contact, and how far from it the fist should land
+  range(name){return this.reachOf[name]??=(()=>{const A=PUNCH[name],b=A.hit,L=this.limb[A.arm],sg=A.arm?-1:1,e=A.arm?'.R':'.L',f=L.L2+GLOVE;
+    this.P[0].set(b.p[0],.872+(this.tall-TALL)+b.p[1],.01+b.p[2]);const pq=qe(-34+b.hip,2);this.set('root',pq);const qs=this.spine(pq,qe(b.sp-2,16+b.lean,b.side));
+    this.pos('clavicle'+e);this.set('clavicle'+e,qs.clone().multiply(qe(-sg*22,0,sg*17)));this.pos('shoulder01'+e);this.set('shoulder01'+e,this.G[this.ix['clavicle'+e]]);
+    return{SH:this.pos('upperarm01'+e).clone(),D:Math.sqrt(L.L1*L.L1+f*f-2*L.L1*f*Math.cos(A.bend*D2R))};})();}
+  spine(pq,sd){const qs=pq.clone().multiply(sd);[['spine05',.12],['spine04',.32],['spine03',.55],['spine02',.78],['spine01',1]].forEach(([n,w])=>{this.pos(n);this.G[this.ix[n]].slerpQuaternions(pq,qs,w);});return qs;}
   strike(name){this.act={name,...PUNCH[name],phase:'tell',t:0};}
   impact(dir,power,zone){ // dir in model space, unit
     const p=.35+power, y=zone==='body'?.25:1;
@@ -63,9 +74,14 @@ export class Fighter{
     this.win+=((o.win?1:0)-this.win)*(1-Math.exp(-4*dt));
     // ---- footwork: pick a spot, then let the feet chase it one at a time
     if((this.goalT-=dt)<0&&!ko){this.goalT=.7+Math.random()*1.5;this.goal.set((Math.random()-.5)*(o.fight?.26:.10),0,(Math.random()-.5)*.09);}
-    const step=A&&(A.phase==='strike'||(A.phase==='recover'&&A.t<.05))?A.step+Math.max(0,o.dist-.56)*A.close:0,at=o.spot||ORIGIN,want=V(at.x+this.goal.x+.075*s,0,at.z-o.dist-LEAN*s+this.goal.z+step);   // dist is face to face
+    const at=o.spot||ORIGIN,want=V(at.x+this.goal.x+.075*s,0,at.z-o.dist-LEAN*s+this.goal.z);   // dist is face to face
+    // he steps to the range that suits the punch: long for straights, close for hooks and uppercuts
+    const go=A&&!ko&&o.aim&&(A.phase!=='recover'||A.t<.12);if(go){const r=this.range(A.name),y=(o.aim.y-.05)/s-r.SH.y,x=r.SH.x+(A.name==='hook'?-.05:0),need=(r.SH.z+Math.sqrt(Math.max(.04,r.D*r.D-x*x-y*y)))*s+.15;
+      this.adv=clamp(Math.hypot(o.aim.x-want.x,o.aim.z-want.z)-need,-.26,.55)-(A.phase==='tell'?A.lunge:0);}else this.adv*=Math.exp(-5*dt);
+    if(this.adv){const d=V((o.aim||o.eye).x-want.x,0,(o.aim||o.eye).z-want.z).normalize();want.addScaledVector(d,this.adv);}
     if(this.fresh){this.home.copy(want);}
-    if(!ko)this.home.lerp(want,1-Math.exp(-(A&&A.phase==='strike'?9:3.2)*dt));
+    if(this.fresh)this.hv.set(0,0,0);if(!ko){const w=2/(go?(A.phase==='tell'?.15:.065):.30),x=w*dt,k=1/(1+x+.48*x*x+.235*x*x*x);       // eases in and out: a body has weight, it cannot start at full speed
+      for(const a of['x','z']){const d=this.home[a]-want[a],q=(this.hv[a]+w*d)*dt;this.hv[a]=(this.hv[a]-w*q)*k;this.home[a]=want[a]+(d+q)*k;}}
     const to=o.eye.clone().sub(this.home);let yw=Math.atan2(to.x,to.z);yw=clamp(yw,-.9,.9);this.yaw+=(yw-this.yaw)*(this.fresh?1:1-Math.exp(-5*dt));
     this.root.position.copy(this.home);this.root.rotation.y=this.yaw;this.root.scale.setScalar(s);
     const iq=Q().setFromAxisAngle(Y,-this.yaw),M=p=>p.clone().sub(this.home).applyQuaternion(iq).divideScalar(s);   // world to model space
@@ -73,10 +89,11 @@ export class Fighter{
     if((this.dgT-=dt)<0){const r=Math.random()<.25+.75*this.style.slip?Math.random()*(1-.26*this.style.slip):.99;this.dgT=(.5+Math.random()*1.3)*(1.25-.6*this.style.slip);this.dg=!o.fight||A||ko?[0,0,0]:r<.30?[.09,-.035,0]:r<.60?[-.09,-.035,0]:r<.74?[0,-.13,.02]:[(Math.random()-.5)*.05,-.01,0];if(r>=.6&&r<.74)this.dgT=.42;}
     const dg=this.dodge.to(A?[0,0,0]:this.dg,dt);
     // ---- body targets
-    const ph=A?(A.phase==='tell'?A.tell:A.phase==='strike'||A.t<.05?A.hit:null):null,b=ph||{hip:0,sp:0,lean:0,side:0,p:[0,0,0],heel:0},f=A&&A.phase==='strike'?6.2:A&&A.phase==='tell'?3.2:A?3.1:2.5;
+    const go_=A&&A.phase==='strike',mix=(a,z,u)=>{const l=(x,y)=>x+(y-x)*u;return{hip:l(a.hip,z.hip),sp:l(a.sp,z.sp),lean:l(a.lean,z.lean),side:l(a.side,z.side),p:a.p.map((v,i)=>l(v,z.p[i])),heel:l(a.heel,z.heel)};};
+    const ph=A?(A.phase==='tell'?A.tell:go_?mix(A.tell,A.hit,sm(-.05,.62,A.t/A.time)):A.t<.05?A.hit:null):null,pt=go_?mix(A.tell,A.hit,sm(.08,.85,A.t/A.time)):ph,bs=pt||{sp:0,lean:0,side:0},b=ph||{hip:0,sp:0,lean:0,side:0,p:[0,0,0],heel:0},f=A&&A.phase==='strike'?1.7/A.time:A&&A.phase==='tell'?3.0:A?2.9:2.5;
     const bn=o.fight||o.idle?1:.4,bp=(this.beat=(this.beat||0)+dt*11.2*this.style.pace),br=Math.sin(t*(o.tired?4.2:2.6)),tired=o.tired||0;
-    const h=this.hip.to([-34+b.hip,2,0,b.p[0]+dg[0]*.55,b.p[1]+dg[1]*.75-tired*.02,b.p[2]+dg[2]*.6,b.heel],dt,f,.82);
-    const sp=this.sp.to([b.sp-2,16+b.lean+tired*4+dg[1]*-60,b.side-dg[0]*150],dt,f*1.08,.72);
+    const h=this.hip.to([-34+b.hip,2,0,b.p[0]+dg[0]*.55,b.p[1]+dg[1]*.75-tired*.02,b.p[2]+dg[2]*.6,b.heel],dt,f,.85);
+    const sp=this.sp.to([bs.sp-2,16+bs.lean+tired*4+dg[1]*-60,bs.side-dg[0]*150],dt,f,.8);
     const bob=Math.sin(bp)*.010*bn,sway=Math.sin(bp*.5)*.012*bn;
     const hx=this.hp.x;let pel=V(h[3]+sway+hx[0]*.5,.872+(this.tall-TALL)+h[4]+bob,h[5]+.01+hx[2]*.4),pq=qe(h[0]+Math.sin(bp*.5)*2*bn,h[1],0);
     // ---- knockdown: legs go, he drops onto the canvas on his back
@@ -86,8 +103,7 @@ export class Fighter{
       pq=Q().slerpQuaternions(pq,qe(-7,0,0),down).multiply(qe(0,keys(F,[[0,0],[.28,6],[.64,-42],[.84,LIE.pitch],[1,LIE.pitch]]),3*lie));}
     const S=n=>this.set(n,this.G[this.ix[n]]);
     this.P[0].copy(pel);this.set('root',pq);
-    const sd=qe(sp[0]*(1-lie),F>0?keys(F,[[0,sp[1]],[.28,sp[1]+12],[.62,30],[.80,LIE.spine-3],[.88,LIE.spine],[1,LIE.spine]])+br*.7:sp[1]+br*.7,sp[2]*(1-down)),qs=pq.clone().multiply(sd);
-    [['spine05',.12],['spine04',.32],['spine03',.55],['spine02',.78],['spine01',1]].forEach(([n,w])=>{this.pos(n);this.G[this.ix[n]].slerpQuaternions(pq,qs,w);});
+    const sd=qe(sp[0]*(1-lie),F>0?keys(F,[[0,sp[1]],[.28,sp[1]+12],[.62,30],[.80,LIE.spine-3],[.88,LIE.spine],[1,LIE.spine]])+br*.7:sp[1]+br*.7,sp[2]*(1-down)),qs=this.spine(pq,sd);
     // ---- head: eyes on the player, chin down, snaps when hit
     const hd=this.hd.to([0,0,0],dt),hp=this.hp.to([0,0,0],dt),n1=this.pos('neck01').clone(),em=M(o.eye),ld=em.clone().sub(n1.clone().add(V(0,.17,.05))),ly=clamp(Math.atan2(ld.x,ld.z)/D2R,-35,35),lp=clamp(-Math.atan2(ld.y,Math.hypot(ld.x,ld.z))/D2R,-25,25);
     let qh=qe(ly*.8+clamp(hd[0],-62,62)+(A&&A.phase==='strike'?0:0),lp*.6+7+clamp(hd[1],-46,34),clamp(hd[2],-28,28)+sp[2]*.35);
@@ -99,7 +115,7 @@ export class Fighter{
     const eq=qe(clamp(ly*.2,-8,8),clamp(lp*.4-7,-12,10));for(const e of['.L','.R']){const pf=this.puff[e==='.R'?1:0],lid0=lid,lid_=Math.max(lid0,pf);this.pos('eye'+e);this.set('eye'+e,qh.clone().multiply(eq));this.pos('orbicularis03'+e);this.set('orbicularis03'+e,qh.clone().multiply(qe(0,lid_*31-2)));this.pos('orbicularis04'+e);this.set('orbicularis04'+e,qh.clone().multiply(qe(0,-Math.max(lid,pf*1.5)*9)));}
     const hc=V(0,.052,.03).applyQuaternion(qh).add(this.P[this.ix.head]);this.headM=hc;                                      // centre of the skull
     // ---- arms
-    const hg=[V(.088,-.052,.170),V(-.074,-.070,.138)],lg=[V(.155,-.355,.235),V(-.145,-.345,.175)];
+    const hg=[V(.090,-.074,.170),V(-.078,-.090,.138)],lg=[V(.155,-.355,.235),V(-.145,-.345,.175)];
     for(let k=0;k<2;k++){const sg=k?-1:1,e=k?'.R':'.L',mine=A&&A.arm===k,open=o.guard==='low'||(o.guard==='left'&&k===1)||(o.guard==='right'&&k===0)||(mine&&A.phase==='recover'&&A.t>.26&&A.last);
       this.pos('clavicle'+e);const reach=mine&&(A.phase==='strike'||(A.phase==='recover'&&A.t<.06))?1:0,cl=this.cl??=[0,0];cl[k]+=(reach-cl[k])*(1-Math.exp(-22*dt));
       this.set('clavicle'+e,qs.clone().multiply(qe(-sg*(18*cl[k]+4),0,sg*(14*cl[k]+3+br*.6)*(1-F))));this.pos('shoulder01'+e);this.set('shoulder01'+e,this.G[this.ix['clavicle'+e]]);
@@ -107,34 +123,49 @@ export class Fighter{
       // where the glove wants to be, and how the fist is turned
       const fl=qe(ly*.6);let g=(open?lg:hg)[k].clone().add(V(Math.sin(bp*.5+k*1.7)*.008,Math.sin(bp+k)*.007+br*.004,Math.sin(bp*.5+k)*.006)).applyQuaternion(fl).add(hc),pole=V(sg*.42,-1,-.12).applyQuaternion(pq.clone().slerp(Q(),.5)),fw=open?V(-sg*.12,.42,.9):V(-sg*.10,.93,.36),up=open?V(sg*.75,.55,-.3):V(sg*.80,-.10,.58),fr=mine&&A.phase==='recover'?5.6:k?4.0:4.6;
       if(!open&&!mine&&o.brace)g.z+=.03;
-      if(mine&&A.phase==='tell'){g=V(...A.hand).applyQuaternion(fl).add(hc);fr=3.4;if(A.name==='uppercut'){fw=V(0,.45,.9);up=V(0,-.8,.5);}if(A.name==='hook'){const r=sm(.5,1,A.t/.45);pole=V(1,-.9+.75*r,-.4);fw=V(-.25,.55,.8);up=V(.6,.6,-.1);}}
+      if(mine&&A.phase==='tell'){g=V(...A.hand).applyQuaternion(fl).add(hc);fr=3.4;const r=sm(.15,.8,A.t/.45);
+        if(A.name==='uppercut'){fw=V(0,.45,.9);up.lerp(V(-.2,-.75,.6),r);pole=V(-.35,-1,-.5);}if(A.name==='hook'){pole.lerp(V(1,-.25,-.35),r);fw=V(-.45,.6,.65);up.lerp(V(.55,.8,.1),r);}}
       if(this.win>.02){g.lerp(V(sg*.34,.62+Math.sin(t*6+k)*.03,.05).add(hc),this.win);pole.lerp(V(sg,-.3,.3),this.win);}
       const sr=this.hand[k];if(this.fresh){sr.x.set([g.x,g.y,g.z]);sr.v.fill(0);}
       let glove;
       if(mine&&A.phase==='strike'){
-        // the hips and shoulders start first, the fist snaps through last, then carries on past the contact point
-        const T=M(o.target),lag=.03,u=clamp((A.t-lag)/(A.time-lag),0,1),e2=Math.pow(u,1.55),over=clamp((A.t-A.time)/.06,0,1),c=A.from.clone().lerp(T,.52).add(V(...A.ctrl).applyQuaternion(fl).multiplyScalar(1.15));
-        glove=A.from.clone().multiplyScalar((1-e2)**2).addScaledVector(c,2*e2*(1-e2)).addScaledVector(T,e2*e2).addScaledVector(V(...A.follow).applyQuaternion(fl),over);
-        for(let i=0;i<3;i++){const nx=glove.getComponent(i);sr.v[i]=(nx-sr.x[i])/Math.max(dt,.004)*.2;sr.x[i]=nx;}
-        const tv=A.late?sm(A.late,1,u):sm(0,.45,u);pole=pole.clone().lerp(V(...A.elbow),tv);fw=fw.clone().normalize().lerp(V(...A.fwd),A.late?sm(0,.5,u):tv);up=up.clone().lerp(V(...A.up),tv);}
+        // hips, then shoulders, then the fist. It starts from a place fixed to his chest, so the turning body carries it before the arm unfolds
+        const T=M(o.target),lag=.025,u=clamp((A.t-lag)/(A.time-lag),0,1),e2=Math.pow(u,A.ease),over=clamp((A.t-A.time)/.07,0,1),iqs=qs.clone().invert();
+        if(!A.c0){A.c0=(this.sh&&!this.fresh?this.gl[k].pos.clone().sub(this.sh[k]).applyQuaternion(this.qs.clone().invert()):V(...sr.x).sub(SH).applyQuaternion(iqs));A.q0=qs.clone();A.up0=this.up[k].clone();A.pole0=(this.pole??=[pole.clone(),pole.clone()])[k].clone();}
+        const c0=A.c0.clone().applyQuaternion(A.q0.clone().slerp(qs,A.carry)).add(SH);glove=c0.lerp(T,e2).addScaledVector(V(...A.ctrl).applyQuaternion(fl),4*e2*(1-e2)).addScaledVector(V(...A.follow).applyQuaternion(fl),over);
+        const tv=sm(A.turn,1,u),pv=sm(0,.5,u);pole=A.pole0.clone().normalize().lerp(V(...A.elbow).normalize(),pv);up=A.up0.clone().lerp(V(...A.up),tv);fw=null;
+        this.ret[k]={t:0,d:A.back,pole:pole.clone(),live:true};}
       else{if(F>0){
           // arms drop, trail the body on the way down, then flop onto the canvas: one thrown out, one by his side
           const limp=sm(0,.30,F),rest=k?V(-.27,0,.40):V(.47,0,-.13);rest.add(SH);rest.y=.088;
           const trail=V(sg*.30,-.30+.34*sm(.3,.6,F),.30).add(SH);
           g.lerp(trail,limp).lerp(rest,sm(.66,.90,F));g.y=Math.max(.088,g.y);fr=F>.66?4.6:3.0;
           pole.lerp(V(sg,-.5,-.3),limp).lerp(k?V(-1,-.05,-.1):V(.15,-.05,1),lie);const al=g.clone().sub(SH).normalize();fw.normalize().lerp(al,limp);up.lerp(k?V(-.8,.5,.2):V(.1,-1,.25),lie);}
-        const x=sr.to([g.x,g.y,g.z],dt,fr,F>.66?.95:.8);if(F>0&&x[1]<.082){x[1]=.082;sr.v[1]*=-.25;}glove=V(x[0],x[1],x[2]);}
+        const x=sr.to([g.x,g.y,g.z],dt,fr,F>.66?.95:.8);if(F>0&&x[1]<.082){x[1]=.082;sr.v[1]*=-.25;}glove=V(x[0],x[1],x[2]);
+        // bringing it back: along the line it went out on, elbow dropping under the fist, not through empty space
+        const r=this.ret[k];if(r&&F===0){if(r.live){r.live=false;r.c=this.gl[k].pos.clone().sub(this.sh[k]).applyQuaternion(this.qs.clone().invert());}r.t+=dt;r.g??=g.clone();g=r.g.lerp(g,1-Math.exp(-12*dt)).clone();const q=sm(0,1,r.t/r.d);
+          if(q>=1)this.ret[k]=null;else{glove=r.c.clone().applyQuaternion(qs).add(SH).lerp(g,q);pole.lerp(r.pole,1-sm(0,.7,r.t/r.d));fw=null;}
+          for(let i=0;i<3;i++){const nx=glove.getComponent(i);sr.v[i]=clamp((nx-sr.x[i])/Math.max(dt,.004),-4,4)*.6;sr.x[i]=nx;}}}
+      // and ahead of the shoulder, or a folded arm has nowhere to go when he turns
+      if(!(mine&&A.phase==='strike')&&F<.3){const d=glove.clone().sub(SH),low=clamp(-d.y/.2,0,1),n=.175+.045*low,z=d.z-n;glove.z+=(Math.sqrt(z*z+.0016)-z)*.5*(1-F/.3);}
       // keep gloves out of his own face
       {const d=glove.clone().sub(hc);if(F<.3&&d.length()<.178&&d.z>-.05){d.setLength(.178);glove.copy(hc).add(d);}}
-      fw.normalize();const off=.098,L=this.limb[k],st=mine&&A.phase==='strike'?.80:.62;let W=glove.clone().addScaledVector(fw,-off),I=this.limbs(k,SH,W,pole);
-      for(let i=0;i<3;i++){const d=I.f.clone().multiplyScalar(st).addScaledVector(fw,1-st).normalize();W=glove.clone().addScaledVector(d,-off);I=this.limbs(k,SH,W,pole);}   // settle the wrist so the glove lands exactly where aimed
+      // the glove follows the forearm; the wrist can only tilt so far
+      const off=GLOVE,L=this.limb[k],lim=WRIST*D2R,fw_=this.fw??=[V(0,1,.3),V(0,1,.3)],aw=fw?1:0;if(fw){if(this.tilt[k]<.02||this.fresh)fw_[k].copy(fw).normalize();else fw_[k].lerp(fw.normalize(),1-Math.exp(-12*dt)).normalize();}this.tilt[k]=this.fresh?aw:this.tilt[k]+(aw-this.tilt[k])*(1-Math.exp(-(aw?9:28)*dt));
+      const hand=f=>{if(this.tilt[k]<.01)return f.clone();const w=fw_[k].clone(),a=f.angleTo(w);return a<1e-4?f.clone():f.clone().lerp(w,Math.min(.38,lim/a)*this.tilt[k]).normalize();};
+      {const q=(this.pole??=[V(),V()])[k],n=pole.clone().normalize();if(this.fresh||!q.lengthSq())q.copy(n);else q.lerp(n,1-Math.exp(-(mine&&A.phase==='strike'?34:14)*dt)).normalize();pole=q.clone();}      // the elbow swings round, it never flips
+      let gd=(glove.clone().sub(SH)).clone().normalize(),W=glove.clone().addScaledVector(gd,-off),I=this.limbs(k,SH,W,pole);
+      for(let i=0;i<7;i++){gd=hand(I.f);W=glove.clone().addScaledVector(gd,-off);I=this.limbs(k,SH,W,pole);}   // settle the wrist so the glove lands exactly where aimed
       const qu=basis(I.u,I.n).multiply(L.ru),qf=basis(I.f,I.n).multiply(L.rf);
       const base=this.G[this.ix['clavicle'+e]],swing=Q().setFromUnitVectors(L.ud.clone().applyQuaternion(base),I.u).multiply(base);
       this.set('upperarm01'+e,swing.clone().slerp(qu,.45));this.pos('upperarm02'+e);this.set('upperarm02'+e,qu);this.pos('lowerarm01'+e);this.set('lowerarm01'+e,qf);this.pos('lowerarm02'+e);this.set('lowerarm02'+e,qf);this.pos('wrist'+e);this.set('wrist'+e,qf);
-      const gf=I.f.clone().multiplyScalar(st).addScaledVector(fw,1-st).normalize(),gx=gf.clone().cross(up).normalize(),gu=gx.clone().cross(gf);
-      const gq=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(gx,gu,gf.clone().negate())),G=this.gl[k];if(this.fresh)G.q.copy(gq);else G.q.slerp(gq,1-Math.exp(-(mine&&A.phase==='strike'?40:16)*dt));
-      G.pos.copy(W).addScaledVector(gf,off);
+      // the forearm rolls at a human speed, from wherever it was to where the punch wants the knuckles
+      const gf=hand(I.f),U_=this.up[k];up.normalize();const tu=up.clone().addScaledVector(gf,-up.dot(gf)),sure=Math.min(1,tu.length()*2.2);tu.normalize();
+      if(this.fresh)U_.copy(tu);else{U_.addScaledVector(gf,-U_.dot(gf)).normalize();const an=Math.atan2(U_.clone().cross(tu).dot(gf),U_.dot(tu)),st=clamp(an*(1-Math.exp(-(mine&&A.phase==='strike'?34:12)*dt))*sure,-26*dt,26*dt);U_.applyAxisAngle(gf,st);}
+      const gx=gf.clone().cross(U_).normalize(),gu=gx.clone().cross(gf),G=this.gl[k];G.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gx,gu,gf.clone().negate()));
+      G.pos.copy(W).addScaledVector(gf,off);(this.sh??=[V(),V()])[k].copy(SH);
     }
+    (this.qs??=Q()).copy(qs);
     // ---- legs
     const base=[V(.15,0,.255),V(-.14,0,-.235)],yaws=[-16,-58],qr=Q().setFromAxisAngle(Y,this.yaw);
     for(let k=0;k<2;k++){const e=k?'.R':'.L',ft=this.feet[k],L=this.limb[k],piv=k&&A&&A.phase==='strike'&&A.arm===1?34:0,want=base[k].clone();

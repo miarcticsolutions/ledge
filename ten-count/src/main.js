@@ -7,7 +7,7 @@ import castB from './cast.bin';import cast from './cast.json';import {SKINS} fro
 import {LADDER,C,save,champion,record,restart,pick} from './campaign.js';
 import tHeadN from './cast/s_head_n.webp';import tHeadR from './cast/s_head_r.webp';import tBodyN from './cast/s_body_n.webp';import tBodyR from './cast/s_body_r.webp';
 import tTrN from './cast/s_trunks_n.webp';import tTrR from './cast/s_trunks_r.webp';import tBoN from './cast/s_boot_n.webp';import tBoR from './cast/s_boot_r.webp';
-import tGl2 from './cast/s_glove2_c.webp';import tGlN from './cast/s_glove_n.webp';import tGlR from './cast/s_glove_r.webp';
+import tGlC from './cast/glove_c.webp';import tGlN from './cast/glove_n.webp';import tGlR from './cast/glove_r.webp';import gloveB from './glove.bin';import gloveJ from './glove.json';
 import tEye from './cast/s_eye_c.webp';import tArena from './arena.jpg';import tFloor from './floor.jpg';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=THREE.MathUtils.clamp,$=id=>document.getElementById(id);
@@ -29,7 +29,7 @@ const T={
   roundTime:60,restTime:8,rounds:3
 };
 // Chosen on the start screen. Health is a multiple of normal: 3 means three times as many punches to empty the bar.
-const DEFAULTS={him:1,me:1,rounds:3,length:60,gap:0},S={...DEFAULTS};
+const DEFAULTS={him:1,me:1,rounds:3,length:60,gap:0,hurt:1},S={...DEFAULTS};
 /* ============ PUNCH DETECTION ============ */
 // First moment a moving point enters a sphere at the origin. Catches fast punches
 // that would jump straight through the head between two frames.
@@ -132,11 +132,20 @@ function skin(c,n,r,head){
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.050,.012,.026),vec3(.155,.040,.088),pale),pur*(.50+.28*n));}`);};
   m.customProgramCacheKey=()=>'skin'+head;return m;}
 const pbr=(c,n,r,o={})=>{const rm=tex(r);return new THREE.MeshStandardMaterial({map:c?tex(c,true):BLANK,normalMap:tex(n),roughnessMap:rm,aoMap:rm,roughness:1,...o});};
-const M={head:skin(null,tHeadN,tHeadR,true),body:skin(null,tBodyN,tBodyR,false),trunks:pbr(null,tTrN,tTrR,{side:THREE.DoubleSide}),boot:pbr(null,tBoN,tBoR),glove:pbr(null,tGlN,tGlR,{side:THREE.DoubleSide}),glove2:pbr(tGl2,tGlN,tGlR,{side:THREE.DoubleSide}),eye:new THREE.MeshStandardMaterial({map:tex(tEye,true),roughness:.06,color:'#d9d2cc'})};
+const M={head:skin(null,tHeadN,tHeadR,true),body:skin(null,tBodyN,tBodyR,false),trunks:pbr(null,tTrN,tTrR,{side:THREE.DoubleSide}),boot:pbr(null,tBoN,tBoR),eye:new THREE.MeshStandardMaterial({map:tex(tEye,true),roughness:.06,color:'#d9d2cc'})};
+
+// every glove shares one set of textures: the leather is baked in grey and dyed here, tape, laces and thread keep their own colour (mask in the blue channel)
+const gloveTex={normalMap:tex(tGlN),map:tex(tGlC,true),roughnessMap:tex(tGlR)};
+function gloveMat(c){const u={value:new THREE.Color(c)},m=new THREE.MeshPhysicalMaterial({...gloveTex,aoMap:gloveTex.roughnessMap,normalMapType:THREE.ObjectSpaceNormalMap,roughness:1,clearcoat:.30,clearcoatRoughness:.34,specularIntensity:.9});
+  m.onBeforeCompile=s=>{s.uniforms.dye=u;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 dye;').replace('#include <map_fragment>',`#include <map_fragment>
+    float hide=texture2D(roughnessMap,vRoughnessMapUv).b;diffuseColor.rgb*=mix(vec3(1.),dye*1.66,hide);`).replace('#include <clearcoat_normal_fragment_maps>','#include <clearcoat_normal_fragment_maps>\nclearcoatNormal=normalize(mix(clearcoatNormal,normal,.75));').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat*=hide;');};
+  m.customProgramCacheKey=()=>'glove';m.dye=u.value;return m;}
+Object.assign(M,{glove:gloveMat('#31985f'),glove2:gloveMat('#12308f')});
+const DYE={pell:'#2c8a58',vance:'#7a38a6',tarr:'#565b61',okada:'#0a9196',moreau:'#c9c4b8',cruz:'#d97f12',hale:'#c9c6c1',cole:'#93b820',amari:'#232326',steele:'#c4933a'};
 
 /* ============ FIGHTER MESHES ============ */
-const ab=bin.slice().buffer;
-function geom(n){const g=rig.geo[n],b=new THREE.BufferGeometry(),A=(k,T_)=>new T_(ab,g[k][0],g[k][1]);b.setAttribute('position',new THREE.BufferAttribute(A('p',Float32Array),3));b.setAttribute('normal',new THREE.BufferAttribute(A('n',Int16Array),3,true));b.setAttribute('uv',new THREE.BufferAttribute(A('uv',Float32Array),2));b.setIndex(new THREE.BufferAttribute(A('i',Uint16Array),1));
+const rigB=bin.slice().buffer;
+function geom(n,g=rig.geo[n],ab=rigB){const b=new THREE.BufferGeometry(),A=(k,T_)=>new T_(ab,g[k][0],g[k][1]);b.setAttribute('position',new THREE.BufferAttribute(A('p',Float32Array),3));b.setAttribute('normal',new THREE.BufferAttribute(A('n',Int16Array),3,true));b.setAttribute('uv',new THREE.BufferAttribute(A('uv',Float32Array),2));b.setIndex(new THREE.BufferAttribute(A('i',Uint16Array),1));
   if(g.j){b.setAttribute('skinIndex',new THREE.BufferAttribute(A('j',Uint8Array),4));b.setAttribute('skinWeight',new THREE.BufferAttribute(A('w',Float32Array),4));}return b;}
 const F=new Fighter(rig);world.add(F.root);
 const skel=new THREE.Skeleton(F.bones,F.H.map(h=>new THREE.Matrix4().makeTranslation(-h.x,-h.y,-h.z)));
@@ -147,22 +156,28 @@ const baseGeo={};for(const n in parts){const g=parts[n].geometry;baseGeo[n]={p:g
 const castA=castB.slice().buffer,texCache={};
 function skinOf(id){return texCache[id]??=Promise.all(Object.entries(SKINS[id]).map(([k,u])=>new Promise((ok,no)=>{const t=loader.load(u,()=>{renderer.initTexture(t);ok([k,t]);},undefined,()=>no(new Error('A fighter did not load')));t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,AN);}))).then(Object.fromEntries);}
 function freeSkins(keep){for(const id in texCache)if(!keep.includes(id)){texCache[id].then(s=>Object.values(s).forEach(t=>t.dispose())).catch(()=>{});delete texCache[id];}}
+// the part of the forearm inside the cuff has to fit it, however big the man
+function slimWrist(p,heads){for(const e of['.L','.R']){const A=V(...heads[rig.names.indexOf('lowerarm01'+e)]),W=V(...heads[rig.names.indexOf('wrist'+e)]),d=W.clone().sub(A),L=d.length(),q=V();d.divideScalar(L);
+  for(let i=0;i<p.length;i+=3){q.set(p[i],p[i+1],p[i+2]).sub(A);const t=q.dot(d);if(t<L-.19||t>L+.25)continue;q.addScaledVector(d,-t);const r=q.length();if(r>.14)continue;const k=clamp((t-L+.19)/.07,0,1),m=.0325,to=r>m?m+(r-m)*.12:r,f=1+(to/Math.max(r,1e-5)-1)*k*k*(3-2*k);
+    p[i]=A.x+d.x*t+q.x*f;p[i+1]=A.y+d.y*t+q.y*f;p[i+2]=A.z+d.z*t+q.z*f;}}}
 let onDeck=-1,ticket=0;
 async function setOpponent(i){
   const my=++ticket,id=LADDER[i].id,s=await skinOf(id);if(my!==ticket)return false;
-  for(const [k,t] of Object.entries(s)){M[k].map=t;M[k].needsUpdate=true;}
+  for(const [k,t] of Object.entries(s)){M[k].map=t;M[k].needsUpdate=true;}M.glove.dye.set(DYE[id]);
   const c=cast[id];
   for(const n in parts){const src=n==='bootR'?'boot':n,g=parts[n].geometry,P=g.attributes.position,b=baseGeo[n],q=c?.geo[src];
     if(!q){P.array.set(b.p);g.attributes.normal.array.set(b.n);}
     else{const d=new Int16Array(castA,q[0],b.p.length);for(let k=0;k<d.length;k++)P.array[k]=b.p[k]+d[k]/32767*.5*(n==='bootR'&&k%3===0?-1:1);g.attributes.normal.array.set(q[1]!==undefined?new Int16Array(castA,q[1],b.n.length):b.n);}
+    if(n==='body')slimWrist(P.array,c?c.heads:rig.heads);
     P.needsUpdate=g.attributes.normal.needsUpdate=true;}
   F.setHeads(c?c.heads:rig.heads);F.H.forEach((h,k)=>skel.boneInverses[k].makeTranslation(-h.x,-h.y,-h.z));U.off.value.set(...(c?c.off:[0,0,0]));
   F.style={slip:LADDER[i].slip,pace:LADDER[i].pace};onDeck=i;heal();freeSkins([id]);return true;
 }
-const gG=geom('glove');
-function glove(m,right){const g=new THREE.Group(),o=new THREE.Mesh(gG,m);o.scale.set(right?-1.03:1.03,1.03,1.03);o.castShadow=o.receiveShadow=true;g.add(o);g.o=o;return g;}
+const gG=geom('glove',gloveJ,gloveB.slice().buffer),wrapM=new THREE.MeshStandardMaterial({color:'#cfc7b8',roughness:.95});
+function glove(m,right){const g=new THREE.Group(),o=new THREE.Mesh(gG,m);o.scale.set(right?-1.03:1.03,1.03,1.03);o.castShadow=o.receiveShadow=true;g.add(o);g.o=o;g.sq=0;return g;}
+function squash(g,dt){g.sq*=Math.exp(-15*dt);const q=g.sq,o=g.o;o.scale.set(Math.sign(o.scale.x)*1.03*(1+.07*q),1.03*(1+.07*q),1.03*(1-.15*q));}      // the padding gives when it lands
 const hisG=[glove(M.glove,false),glove(M.glove,true)];hisG.forEach(g=>F.root.add(g));
-const mine={left:glove(M.glove2,false),right:glove(M.glove2,true)};Object.values(mine).forEach(g=>{g.visible=false;world.add(g);});
+const mine={left:glove(M.glove2,false),right:glove(M.glove2,true)};Object.values(mine).forEach(g=>{g.visible=false;world.add(g);const w=new THREE.Mesh(new THREE.SphereGeometry(.0385,24,10),wrapM);w.scale.z=.32;w.position.set(-.002*Math.sign(g.o.scale.x),0,.198);g.add(w);});      // a wrapped wrist inside the cuff
 
 /* ============ ARENA ============ */
 { const g=new THREE.BufferGeometry(),p=[],uv=[],ix=[],W=96,H=56,th0=0,th1=140*Math.PI/180,R=15;       // panorama cropped below the ring
@@ -196,7 +211,38 @@ const board=panel(1024,512,6.05);world.add(board.m);board.m.material.transparent
 const FONT='"Avenir Next Condensed","Arial Narrow",Arial,sans-serif';
 const pops=[0,1,2,3].map(()=>{const p=panel(512,96,.30);p.life=0;p.m.visible=false;p.m.material.depthTest=false;p.m.renderOrder=20;world.add(p.m);return p;});let popI=0;
 function pop(text,pos,color='#fff'){const p=pops[popI++%pops.length],g=p.g;g.clearRect(0,0,512,96);g.font=`700 46px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=9;g.lineJoin='round';g.strokeStyle='#0a0c10cc';g.strokeText(text,256,48,490);g.fillStyle=color;g.fillText(text,256,48,490);p.tx.needsUpdate=true;p.m.position.copy(pos);p.m.position.y+=.19;p.m.position.z+=.10;p.life=1;p.m.visible=true;}
-const flash=mesh(new THREE.SphereGeometry(.35,12,8),new THREE.MeshBasicMaterial({color:'#a3150c',transparent:true,opacity:0,side:THREE.BackSide,depthTest:false,toneMapped:false}),null,world);flash.renderOrder=30;
+/* ---- what you see through battered eyes: lids swell shut from above and below, each eye on its own.
+   Drawn over everything, straight onto the screen of each eye, in degrees from where that eye is looking, so it is the same size in VR and on a flat screen. */
+const H={hurt:[0,0],lid:[0,0],blink:0,u:{lid:{value:new THREE.Vector2()},blink:{value:0},hit:{value:new THREE.Vector4()},veil:{value:0},time:U.time,flat_:{value:1},eye:{value:0}}};      // eye: -1 left, 1 right, 0 flat screen
+const eyes=mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:H.u,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,side:THREE.DoubleSide,
+  vertexShader:`varying vec2 r;void main(){vec2 p=position.xy;r=vec2((p.x+projectionMatrix[2][0])/projectionMatrix[0][0],(p.y+projectionMatrix[2][1])/projectionMatrix[1][1]);gl_Position=vec4(p,0.,1.);}`,
+  fragmentShader:`precision highp float;varying vec2 r;uniform float eye;uniform vec2 lid;uniform vec4 hit;uniform float blink,veil,time,flat_;
+   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+   void main(){float e=eye;
+    vec2 a=degrees(atan(r))*(e==0.?flat_:1.);float s=e==0.?smoothstep(-22.,22.,a.x):step(0.,e),side=e==0.?s*2.-1.:e;     // a flat screen shows both eyes at once: left half, right half
+    float l=mix(lid.x,lid.y,s),out_=clamp(a.x*side/42.,-.5,1.3),q=pow(l,.75);
+    float lump=(n(vec2(a.x*.055+side*7.,1.3))-.5)*14.*l+(n(vec2(a.x*.13,side*3.))-.5)*4.*l;
+    float up=mix(70.,11.,q)-l*17.*out_*out_*sign(out_)-.0045*a.x*a.x+lump,lo=-mix(74.,25.,q)+l*13.*max(out_,0.)+.0055*a.x*a.x-lump*.7;
+    float b=blink;up=mix(up,-6.,b);lo=mix(lo,-7.,b);
+    float soft=mix(30.,15.,l)*(1.-.5*b),cu=smoothstep(up-soft*.55,up+soft*.65,a.y),cl=smoothstep(lo+soft*.5,lo-soft*.6,a.y),c=1.-(1.-cu)*(1.-cl);
+    // lashes of a drooping lid, far too close to be in focus
+    float la=n(vec2(a.x*.42+a.y*.10*side,4.))*smoothstep(up-soft*1.25,up-soft*.1,a.y)*(1.-cu)*smoothstep(.25,.7,l)*.42;
+    float dusk=n(a*.05+3.),deep=smoothstep(.25,1.,c);
+    vec3 flesh=mix(vec3(.46,.105,.085),vec3(.135,.022,.040),deep);flesh=mix(flesh,vec3(.20,.05,.13),.45*dusk*cl);flesh=mix(flesh,vec3(.022,.006,.010),smoothstep(.72,1.,c)*.72);
+    float A=c*mix(.90,.965,deep);
+    // watering, bloodshot: a thin veil that gathers near the lids, a dark rim that beats with the pulse
+    float rim=smoothstep(16.,52.,length(a*vec2(.85,1.))),wet=veil*(.05+.30*rim*(.7+.6*n(a*.07+vec2(time*.05,0.))));
+    vec3 col=mix(vec3(.50,.16,.14),flesh,clamp(A/(A+wet+.001),0.,1.));A=1.-(1.-A)*(1.-wet)*(1.-la);
+    // the punch itself: a burst of light from the side it landed on, gone in a blink
+    float sp=hit.w*(.35+.65*exp(-dot(a-hit.xy,a-hit.xy)/1500.));col=mix(col,vec3(.95,.42,.33),sp*.75/(A+sp+.001));A=1.-(1.-A)*(1.-sp*.62);
+    gl_FragColor=vec4(col,A);}`}),null,world);eyes.frustumCulled=false;eyes.renderOrder=30;
+eyes.onBeforeRender=(r,s,c)=>{const i=r.xr.isPresenting?r.xr.getCamera().cameras.indexOf(c):-1;H.u.eye.value=i<0?0:i?1:-1;eyes.material.uniformsNeedUpdate=true;(H.seen??={})[H.u.eye.value]=1;};
+function hurtMe(move,dmg){const near=move==='hook'||move==='jab'?1:0;H.hurt[near]+=dmg;H.hurt[1-near]+=dmg*(move==='jab'?.7:move==='uppercut'?.6:.3);H.blink=1;H.u.hit.value.set((near?1:-1)*(move==='jab'?8:26),move==='uppercut'?-22:4,0,1);}
+function seeHurt(dt){const on=G.mode!=='menu',d=on?clamp((100-G.me)/100,0,1):0,worst=Math.max(H.hurt[0],H.hurt[1]),top=.96*Math.pow(clamp((d-.10)/.90,0,1),.85)*(G.phase==='over'?.62:1)*S.hurt;
+  if(d<=0)H.hurt=[0,0];for(let k=0;k<2;k++){const to=worst?top*(.38+.62*H.hurt[k]/worst):0;H.lid[k]+=(to-H.lid[k])*(1-Math.exp(-(to>H.lid[k]?1.6:d?.9:9)*dt));}      // swelling comes up over a second or two
+  H.blink*=Math.exp(-11*dt);const u=H.u,hit=u.hit.value;hit.w*=Math.exp(-9*dt);u.lid.value.set(H.lid[0],H.lid[1]);u.blink.value=.78*Math.min(1,H.blink*1.25)*Math.min(1,S.hurt*2);
+  const beat=Math.pow(Math.max(0,Math.sin(now*(5.5+4*d))),6);u.veil.value=S.hurt*clamp((d-.22)/.7,0,1)*(.62+.38*beat);u.flat_.value=camera.fov>90?1:1.35;eyes.visible=on&&(hit.w>.01||H.blink>.02||H.lid[0]+H.lid[1]>.004||u.veil.value>.004);}
 // sweat thrown off by clean shots
 const SP=150,sP=new Float32Array(SP*3).fill(-9),sV=Array.from({length:SP},()=>V()),sL=new Float32Array(SP);let sI=0;const sG=new THREE.BufferGeometry();sG.setAttribute('position',new THREE.BufferAttribute(sP,3));
 {const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d'),g=x.createRadialGradient(13,12,1,16,16,15);g.addColorStop(0,'#fff');g.addColorStop(.35,'#dfe9f2cc');g.addColorStop(1,'#bcd0e000');x.fillStyle=g;x.fillRect(0,0,32,32);var sweatT=new THREE.CanvasTexture(c);}
@@ -233,7 +279,7 @@ function follow(dt){
   const dx=clamp(head.x,-1.7,1.7)-spot.x,dz=clamp(head.z,-1.2,1.8)-spot.z,d=Math.hypot(dx,dz),slack=still?.03:.12;
   if(d>slack&&G.phase!=='over'){if(!still&&dz<0&&-dz<d*1.01&&Math.abs(dz)>Math.abs(dx)&&foe.headPos.distanceTo(head)>.46)return;const k=(1-slack/d)*(1-Math.exp(-(still?4:1.3)*dt));spot.x+=dx*k;spot.z+=dz*k;}
 }
-function refit(){foe.fresh=true;F.fresh=true;F.s=wantSize();F.fall=0;F.goal.set(0,0,0);}
+function refit(){foe.fresh=foe.reseat=true;F.ret=[null,null];F.adv=0;F.fresh=true;F.s=wantSize();F.fall=0;F.goal.set(0,0,0);}
 // ---- bruises: each clean shot marks the nearest point of his skin; repeated shots to one place build up and swell
 function heal(){for(const k of['headB','bodyB'])for(const b of U[k].value)b.set(0,9,0,0);U.fresh.value.w=0;U.dmg.value=0;F.puff=[0,0];}
 function bruise(part,p,amount){                       // p: rest-pose point
@@ -274,7 +320,7 @@ function updateFoe(dt){
     if(foe.state==='guard'&&(foe.next-=dt)<=0){foe.chain=Math.random()<o_.chain+.08*late+rage*.2?1+(Math.random()*(o_.long||1.6)|0):0;foe.fake=Math.random()<o_.feint;go(false);}
     if(foe.state==='tell'&&foe.fake&&foe.st>Math.max(.24,o_.tell*.55)){foe.fake=false;foe.state='guard';F.act=null;foe.next=.16+Math.random()*.35;foe.chain=Math.max(foe.chain,Math.random()<.4?1:0);foe.guard='high';foe.guardT=.5;}
     if(foe.state==='tell'&&foe.st>(foe.quick?Math.max(.24,o_.tell*.48):Math.max(.38,o_.tell*(1-.14*late)*(rage?.86:1)))){foe.state='strike';foe.st=0;foe.done=false;foe.target.copy(head).add(foe.headPos.clone().sub(head).setLength(.15));
-      if(foe.move==='hook')foe.target.add(V(.055,0,.02));foe.target.y+=(foe.move==='uppercut'?0:foe.sawY-head.y)-.05;const a=A();a.phase='strike';a.t=0;a.time*=o_.hand;a.from=new THREE.Vector3(...F.hand[foe.arm].x);}
+      if(foe.move==='hook')foe.target.add(V(.055,0,.02));foe.target.y+=(foe.move==='uppercut'?0:foe.sawY-head.y)-.05;const a=A();a.phase='strike';a.t=0;a.time*=o_.hand;}
     if(foe.state==='strike'&&foe.st>A().time+.06){if(!foe.done){const under=foe.sawY-head.y>.12||G.eye-head.y>.15;pop(under?'DUCKED':'SLIPPED',head.clone().lerp(foe.headPos,.6),'#9fe8b8');G.last=under?'Good duck. Come up punching!':'Good slip. Counter now!';}
       const a=A();a.phase='recover';a.t=0;a.last=foe.chain<=0;
       if(foe.chain>0){foe.chain--;begin(PUNCH[foe.move].arm?(o_.mix[2]&&Math.random()<.6?'hook':'jab'):(o_.mix[3]&&Math.random()<.35?'uppercut':'cross'),true);}
@@ -282,14 +328,15 @@ function updateFoe(dt){
     if(foe.state==='recover'&&foe.st>o_.rest){foe.state='guard';F.act=null;foe.next=wait();foe.guardT=.6;foe.guard='high';}
   }else if(foe.state!=='guard'){foe.state='guard';F.act=null;}
   if(F.act)F.act.t+=dt;
-  follow(dt);F.update(dt,{spot,eye:head,dist:G.phase==='intro'&&G.t>1.4?1.75:G.dist+(G.mode==='menu'?0:S.gap/100),guard:foe.guard,target:foe.target,fight:fighting,idle:G.phase==='idle'||G.phase==='intro',ko:G.phase==='over'&&G.him<=0,win:G.phase==='over'&&G.me<=0,tired:clamp((60-G.him)/60,0,1),brace:Object.values(hands).some(h=>h.speed>2.5)});
+  follow(dt);const aim=foe.aim??=V(0,1.6,0);if(foe.reseat)aim.copy(head);foe.reseat=false;aim.x+=(head.x-aim.x)*(1-Math.exp(-2*dt));aim.z+=(head.z-aim.z)*(1-Math.exp(-2*dt));aim.y=G.eye;   // where you usually stand, so leaning away still works
+  F.update(dt,{spot,aim,eye:head,dist:G.phase==='intro'&&G.t>1.4?1.75:G.dist+(G.mode==='menu'?0:S.gap/100),guard:foe.guard,target:foe.target,fight:fighting,idle:G.phase==='idle'||G.phase==='intro',ko:G.phase==='over'&&G.him<=0,win:G.phase==='over'&&G.me<=0,tired:clamp((60-G.him)/60,0,1),brace:Object.values(hands).some(h=>h.speed>2.5)});
   const o=F.out;foe.headPrev.copy(foe.headPos);foe.bodyPrev.copy(foe.bodyPos);foe.headPos.copy(o.head);foe.bodyPos.copy(o.body);
   arms.forEach((a,i)=>{a.prev.copy(a.p);a.p.copy(o.glove[i]);hisG[i].position.copy(F.gl[i].pos);hisG[i].quaternion.copy(F.gl[i].q);});
   if(foe.fresh){foe.headPrev.copy(foe.headPos);foe.bodyPrev.copy(foe.bodyPos);arms.forEach(a=>a.prev.copy(a.p));foe.fresh=false;}
   if(fighting&&foe.state==='strike'&&!foe.done){const a=arms[foe.arm];
-    for(const h of Object.values(hands))if(h.pos&&now-h.seen<.2&&h.pos.distanceTo(a.p)<.17&&a.p.distanceTo(head)<.5){foe.done=true;pop('BLOCKED',a.p,'#a9d8ff');thump(.3,true);G.last='Blocked';return;}
+    for(const h of Object.values(hands))if(h.pos&&now-h.seen<.2&&h.pos.distanceTo(a.p)<.17&&a.p.distanceTo(head)<.5){foe.done=true;hisG[foe.arm].sq=.8;pop('BLOCKED',a.p,'#a9d8ff');thump(.3,true);G.last='Blocked';return;}
     if(a.p.distanceTo(head)<.205&&F.act&&F.act.t>F.act.time*(foe.move==='uppercut'?.84:.62)){   // only the end of the punch has any force
-      foe.done=true;G.me=Math.max(0,G.me-(9+1.5*(LV()-1)/2)*foeInfo().pow*PUNCH[foe.move].pow/S.me);G.combo=0;flash.material.opacity=.4;thump(.75,true);G.last=`${foeInfo().last} lands ${foe.move==="uppercut"?"an":"a"} ${foe.move}. Move your head!`;if(G.me<=0)finish('KNOCKED OUT');}}
+      foe.done=true;const dmg=(9+1.5*(LV()-1)/2)*foeInfo().pow*PUNCH[foe.move].pow/S.me;G.me=Math.max(0,G.me-dmg);G.combo=0;hurtMe(foe.move,dmg);hisG[foe.arm].sq=1;thump(.75,true);G.last=`${foeInfo().last} lands ${foe.move==="uppercut"?"an":"a"} ${foe.move}. Move your head!`;if(G.me<=0)finish('KNOCKED OUT');}}
 }
 function checkPunch(h){
   if(!h.pos||!h.prev||h.spent)return;const hits=[];
@@ -299,7 +346,7 @@ function checkPunch(h){
   const toBody=foe.bodyPos.clone().sub(h.prev).normalize();
   if(type!=='Uppercut'&&!h.ghost&&h.vel.dot(toBody)>.6*h.speed)test('body',foe.bodyPrev,foe.bodyPos,T.bodyR*s+T.gloveR);          // an uppercut slides up past the chest
   if(!(swing&&unseen)){const curving=swing||Math.abs(h.vel.x)>.5*h.speed||h.vel.y>.45*h.speed;arms.forEach(a=>test('guard',a.prev,a.p,curving?T.guardR*s*.28+.022:T.guardR*s+.05));}       // hooks go round the gloves, uppercuts between them; a swing the cameras missed gets the benefit of the doubt
-  if(!hits.length)return;const hit=hits.sort((a,b)=>a.t-b.t)[0];          // whatever the fist meets first wins
+  if(!hits.length)return;mine[h===hands.left?'left':'right'].sq=clamp(speed/5,.3,1);const hit=hits.sort((a,b)=>a.t-b.t)[0];          // whatever the fist meets first wins
   const floor=swing?T.swingSpeed:T.minSpeed;if(speed<floor)return;const at=h.prev.clone().lerp(h.pos,hit.t);h.spent={t:now,p:at.clone()};
   if(!h.fist){pop('MAKE A FIST',at,'#ffd27a');return;}
   const power=clamp((speed-floor)/((swing?4.8:T.maxSpeed)-floor),0,1),dir=h.vel.clone().normalize(),iq=new THREE.Quaternion().setFromAxisAngle(V(0,1,0),-F.yaw),md=dir.clone().applyQuaternion(iq);
@@ -417,7 +464,7 @@ function step(dt,input){
   ripple.t+=dt;U.hitD.value.copy(ripple.d).multiplyScalar(ripple.a*Math.exp(-ripple.t*13)*Math.cos(ripple.t*62));
   const hurt=clamp((100-G.him)/100,0,1);U.fresh.value.w*=Math.exp(-dt*2.2);U.sweat.value=clamp(.35+.2*(G.round-1)+hurt*.35,0,1);
   for(let i=0;i<SP;i++)if(sL[i]>0){sL[i]-=dt;sV[i].y-=8.5*dt;sP[i*3]+=sV[i].x*dt;sP[i*3+1]+=sV[i].y*dt;sP[i*3+2]+=sV[i].z*dt;if(sL[i]<=0||sP[i*3+1]<0)sP[i*3+1]=-9,sL[i]=0;}sG.attributes.position.needsUpdate=true;
-  flash.position.copy(head);flash.material.opacity*=Math.exp(-6*dt);flash.visible=flash.material.opacity>.01;
+  seeHurt(dt);hisG.forEach(g=>squash(g,dt));squash(mine.left,dt);squash(mine.right,dt);
   for(const p of pops)if(p.life>0){p.life-=dt*1.4;p.m.position.y+=dt*.10;p.m.material.opacity=clamp(p.life*2,0,1);p.m.visible=p.life>0;}
   const K=.80;board.m.position.set(0,1.6+(8.7-1.6)*K,-17.5*K);
   dbg.visible=$('debug').checked&&G.mode!=='menu';if(dbg.visible){Z.head.position.copy(foe.headPos);Z.head.scale.setScalar(F.s);Z.body.position.copy(foe.bodyPos);Z.g0.position.copy(arms[0].p);Z.g1.position.copy(arms[1].p);[['l','left'],['r','right']].forEach(([z,s])=>{Z[z].visible=!!hands[s].pos;if(hands[s].pos)Z[z].position.copy(hands[s].pos);});}
@@ -435,7 +482,7 @@ const clock=s=>s<60?s+' sec':(s/60|0)+(s%60?':'+String(s%60).padStart(2,'0'):'')
 function showSettings(){
   for(const k in S){$('s-'+k).value=S[k];}
   const t=k=>S[k]===1?'Normal':S[k]+'x';$('o-him').textContent=t('him');$('o-me').textContent=t('me');$('o-rounds').textContent=S.rounds;$('o-length').textContent=clock(S.length);
-  const gp=S.gap?(S.gap>0?'+':'-')+Math.abs(S.gap)+' cm':'Normal';$('o-gap').textContent=gp;$('s-gap').setAttribute('aria-valuetext',gp);$('s-him').setAttribute('aria-valuetext',t('him'));$('s-me').setAttribute('aria-valuetext',t('me'));$('s-length').setAttribute('aria-valuetext',clock(S.length));
+  const gp=S.gap?(S.gap>0?'+':'-')+Math.abs(S.gap)+' cm':'Normal';$('o-gap').textContent=gp;const hv=S.hurt?Math.round(S.hurt*100)+'%':'Off';$('o-hurt').textContent=hv;$('s-hurt').setAttribute('aria-valuetext',hv);$('s-gap').setAttribute('aria-valuetext',gp);$('s-him').setAttribute('aria-valuetext',t('him'));$('s-me').setAttribute('aria-valuetext',t('me'));$('s-length').setAttribute('aria-valuetext',clock(S.length));
   $('total').textContent=`Up to ${clock(S.rounds*S.length)} a fight, or until a knockout. The title fight has 2 extra rounds.`;T.roundTime=S.length;setRounds();
 }
 try{const q=JSON.parse(localStorage.getItem('tencount-settings')||'{}');for(const k in S){const e=$('s-'+k),v=+q[k];if(v>=+e.min&&v<=+e.max)S[k]=v;}}catch{}
@@ -467,4 +514,4 @@ $('vr').onclick=async()=>{audio();$('status').textContent='';if(onDeck!==C.sel){
   G.dist=.74;refit();renderer.setAnimationLoop(frame);document.body.classList.add('ready');$('flat').disabled=false;$('flat').textContent='Fight on this screen';ladder();
   $('vr').disabled=!ok;$('vr').textContent=ok?'Enter VR':'VR not available here';
   if(!ok)$('status').textContent=isSecureContext?'Open this page in Safari on Apple Vision Pro to play in VR.':'VR needs an https:// address.';})();
-window.game={spot,tall,bruise,heal,S,C,LADDER,setOpponent,advance,finish,intro,party,parts,PUNCH,G,T,foe,hands,arms,Hand,sweep,isFist,faceZone,checkPunch,step,F,head,camera,renderer,scene,key,U,begin,world,render:()=>renderer.render(scene,camera)};
+window.game={spot,mine,hisG,H,hurtMe,tall,bruise,heal,S,C,LADDER,setOpponent,advance,finish,intro,party,parts,PUNCH,G,T,foe,hands,arms,Hand,sweep,isFist,faceZone,checkPunch,step,F,THREE,head,camera,renderer,scene,key,U,begin,world,render:()=>renderer.render(scene,camera)};
