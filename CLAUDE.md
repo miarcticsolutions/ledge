@@ -7,6 +7,8 @@ https://miarcticsolutions.github.io/ledge/ . Anything pushed to `main` goes live
 
 | Folder | Game | How to edit |
 |---|---|---|
+| `basketball/` | Shooting hoops in an arena, hand throws in VR | One file, edit `index.html` directly |
+| `shooting-range/` | Indoor range, six guns with hand reloads | One file, 13 MB. Edit `index.html` directly; the long `<script type="text/plain">` lines are packed art |
 | `ten-count/` | VR boxing campaign, 10 opponents | Edit `ten-count/src/`, then build. **Never edit `ten-count/index.html` by hand.** |
 | `tabletop-blocks/` | Toy block building, VR and room view | One file, edit `index.html` directly |
 | `ledge-walk/` | Walk a skyscraper ledge | One file, edit `index.html` directly |

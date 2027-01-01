@@ -5,6 +5,12 @@ Newest first. One line per change.
 ## Collection
 - 2027-01-01: Repo became a collection, with a home page and one folder per game. Recovered Ledge walk and Tabletop blocks from the repo's history.
 
+## Basketball
+- 2027-01-01: Added to the collection, with a cover and a home page card.
+
+## Shooting-range
+- 2027-01-01: Added to the collection, with a cover and a home page card. Renamed from Live Range VR.
+
 ## Box Out
 - 2027-01-01: Renamed from Ten Count to Box Out, including the arena screens, ring mat and title belt. The web address and saved progress are unchanged.
 - 2027-01-01: Distance now measured face to face (about 0.77 m, was 0.5 to 0.6 m) with a Distance slider. Hooks go around a high guard.
