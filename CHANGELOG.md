@@ -12,6 +12,8 @@ Newest first. One line per change.
 - 2027-01-01: Added to the collection, with a cover and a home page card. Renamed from Live Range VR.
 
 ## Box Out
+- 2027-01-02: The coaches, the referee and the opponent now move like real people, because their movement comes from recordings of real people standing, talking, arguing, walking and boxing. Every walk, hand gesture, weight shift and nod is real, and they run into each other without jerks.
+- 2027-01-02: A lighter arena. The house lights are on, and you can see rows of empty seats, the roof and the walls. The people are better lit too.
 - 2027-01-02: The fight now begins in your corner. Your coach talks to you from outside the ropes, the referee calls both of you in, you walk to the middle, hear the rules, touch gloves, and he starts the round. Between rounds you go back to your corner. New setting: Walk to the middle (smooth walk, or a short fade if the walk makes you dizzy).
 - 2027-01-02: A referee. He starts and stops every round, keeps out of the way while you box, waves off a knockout and points out the winner.
 - 2027-01-02: Three new people with their own faces, clothes and real hands: your coach, his coach and the referee. None of them looks like a boxer any more. Their lips, eyes and hands move while they talk.

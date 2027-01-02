@@ -1,10 +1,9 @@
 // How a person gets from one place to another: a route on the floor, feet that stay where they are planted, heel first, toes last.
 // Shared by the boxer, the cornermen and the referee. Nobody glides: the body is carried by the steps.
-import {V,Q,qe,sm,basis,clamp} from './fighter.js';
+import {V,Q,qe,sm,basis,clamp} from './fighter.js';import {stride as st_,GAIT} from './motion.js';
 const R=Math.PI/180,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),PUSH=.62;      // share of each cycle a foot spends on the floor
-const keys=(x,k)=>{for(let i=1;i<k.length;i++)if(x<=k[i][0]){const u=sm(k[i-1][0],k[i][0],x);return k[i-1][1]+(k[i][1]-k[i-1][1])*u;}return k[k.length-1][1];};
-// foot pitch through one cycle, degrees: lands on the heel, rolls flat, heel peels off, toes clear the floor
-const ROLL=[[0,-17],[.10,0],[.36,0],[.60,44],[.72,34],[.88,-6],[1,-17]];
+// How a foot rolls, clears the floor and travels through one cycle, and how the hips, chest and arms go with it, all comes from recorded walking
+const GO=st_(GAIT.go,PUSH),glide=p=>p>=.999?1:clamp((st_(GAIT.go.map((v,i)=>i<4?v+1:v),p)-GO)/(1-GO),0,1),AZ=GAIT.arm[2],ARM=GAIT.arm.map(a=>a.reduce((x,y)=>x+y)/a.length),AM=ARM[2];
 export class Walk{
   constructor(){this.pos=V();this.vel=V();this.face=0;this.turn=0;this.path=[];this.speed=1.1;this.phi=0;this.w=0;this.on=false;this.fresh=true;this.stand=[[.105,.02,8],[-.105,-.02,-8]];
     this.feet=[0,1].map(()=>({p:V(),a:V(),t:1,yaw:0,ya:0,lift:0,pitch:0,p0:0,in:false}));}
@@ -29,16 +28,17 @@ export class Walk{
     if(!walking&&this.on){this.on=false;F.forEach((f,k)=>{if(f.in){f.t=.45;f.a.copy(f.p);f.ya=f.yaw;f.in=false;}});}
     if(this.on){const rate=sp/stride;this.phi+=rate*dt;
       F.forEach((f,k)=>{const p=(this.phi+k*.5)%1;f.ph=p;let peel=0;
-        if(p>=PUSH){if(!f.in){f.in=true;f.a.copy(f.p);f.ya=f.yaw;f.t=1;f.p0=p;}const u=(p-f.p0)/(1-f.p0),e=sm(0,1,u),x=this.stand[k][0]*(side?.95:.62);
-            const to=at(x,0).addScaledVector(this.vel,(1-p)/rate).addScaledVector(dir,stride*PUSH*.5);f.p.lerpVectors(f.a,to,e);f.yaw=f.ya+wrap(this.face+this.stand[k][2]*.8/57.3-f.ya)*e;f.lift=Math.sin(Math.PI*Math.pow(u,.8))*.042*s;}
+        if(p>=PUSH){if(!f.in){f.in=true;f.a.copy(f.p);f.ya=f.yaw;f.t=1;f.p0=p;}const u=(p-f.p0)/(1-f.p0),e=u+(clamp((glide(p)-glide(f.p0))/(1-glide(f.p0)),0,1)-u)*sm(0,.25,u)*1,x=this.stand[k][0]*(side?.95:.62);
+            const to=at(x,0).addScaledVector(this.vel,(1-p)/rate).addScaledVector(dir,stride*PUSH*.5);f.p.lerpVectors(f.a,to,e);f.yaw=f.ya+wrap(this.face+this.stand[k][2]*.8/57.3-f.ya)*e;const pt=st_(GAIT.pitch,p);f.lift=Math.max(0,st_(GAIT.lift,p)*.87-.014-(pt<0?Math.sin(-pt*R)*.165:0))*clamp(sp/1.2,.45,1)*sm(0,.12,u)*(1-sm(.93,1,u))*s;}
         else{f.in=false;f.lift=0;peel=side?0:clamp((this.pos.clone().sub(f.p).dot(dir)/s-.20)/.15,0,1)*46*Math.max(0,fwd);}        // however the step began, the heel comes up once the body has moved on past the foot
-        f.pitch+=((r=>peel>0?Math.max(peel,r):r)(keys(p,ROLL)*(side?.30:1)*Math.max(.25,fwd)*clamp(sp/1.0,.35,1.1))-f.pitch)*(1-Math.exp(-30*dt));});}
+        f.pitch+=((r=>peel>0?Math.max(peel,r):r)(st_(GAIT.pitch,p)*.88*(side?.35:1)*Math.max(.25,fwd)*clamp(sp/1.25,.35,1.05))-f.pitch)*(1-Math.exp(-42*dt));});}
     else F.forEach((f,k)=>{const o=F[1-k],yaw=this.face+this.stand[k][2]/57.3,off=f.p.distanceTo(home[k]),yd=wrap(yaw-f.yaw);
         if(f.t>=1&&o.t>=1&&(off>.055*s||Math.abs(yd)>.30)&&(off>=o.p.distanceTo(home[1-k])-.01||Math.abs(yd)>.30)){f.t=0;f.a.copy(f.p);f.ya=f.yaw;}
         if(f.t<1){f.t=Math.min(1,f.t+dt/.36);const e=sm(0,1,f.t);f.p.lerpVectors(f.a,home[k],e);f.yaw=f.ya+wrap(yaw-f.ya)*e;f.lift=Math.sin(f.t*Math.PI)*.030*s;}else f.lift=0;
         f.pitch+=(Math.sin(f.t*Math.PI)*12-f.pitch)*(1-Math.exp(-18*dt));});
-    const T=Math.PI*2*this.phi,w=this.w;
-    this.body={bob:-.016*Math.cos(2*(T-.38))*w,sway:.020*Math.cos(T-1.95)*w,yaw:-7*Math.cos(T)*w*Math.max(.2,fwd),roll:2.2*Math.sin(T-.2)*w,swing:Math.cos(T)*w*clamp(sp/1.15,0,1.2)*(side?.35:1),lean:(1.5+2*sp)*w*fwd,w,sp};
+    const ph=this.phi,w=this.w,am=w*clamp(sp/1.3,.25,1.1),fw=clamp(fwd,-.4,1),g=(a,m=1)=>st_(a,ph)*am*m;      // he moves as much as his speed asks for
+    this.body={bob:g(GAIT.y,.87),sway:g(GAIT.x,.87),yaw:g(GAIT.hip[0],Math.max(.2,fw)),pitch:g(GAIT.hip[1]),roll:g(GAIT.hip[2]),cy:g(GAIT.chest[0],Math.max(.2,fw)),cp:g(GAIT.chest[1]),cr:g(GAIT.chest[2]),lean:(1+1.5*sp)*w*fw,w,sp,
+      arm:[0,1].map(k=>{const q=GAIT.arm.map((a,i)=>ARM[i]+(st_(a,ph+k*.5)-ARM[i])*clamp(sp/1.3,.25,1.1)*(side?.4:1)),x=k?-1:1;return{w:V(q[0]*x,q[1],q[2]),e:V(q[3]*x,q[4],q[5])};}),sw:[0,1].map(k=>(st_(AZ,ph+k*.5)-AM)*3*am*(side?.4:1))};
   }
 }
 // stands the legs on the feet that the walk has planted.

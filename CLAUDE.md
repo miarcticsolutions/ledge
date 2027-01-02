@@ -47,6 +47,8 @@ npm test          # needs Google Chrome
 - `main.js`: game loop, punch detection (`Hand`, `punchType`, `checkPunch`), rounds, menu, ladder screen. Tuning values are in `T` at the top.
 - `fighter.js`: the opponent's skeleton, stance, footwork, punches (`PUNCH`), knockdown (`LIE`).
 - `people.js` (`Person`): your coach, his coach and the referee. Poses are in `POSE`, finger shapes in `CURL`. `walk.js` (`Walk`): the steps, shared with the opponent. Both coaches and the referee are built by `art/people.py` (from MakeHuman's public-domain data), which writes `people.bin`, `people.json` and `cast/p_*`.
+- `motion.js` (`Motion`): plays recorded human movement for everyone. Takes are `idle`, `hip`, `talk`, `argue`, `box`, plus one average stride used by `walk.js`. Made by `art/motion.py` from the CMU motion-capture database (mocap.cs.cmu.edu, free for any use; a copy is at github.com/una-dinosauria/cmu-mocap), which writes `motion.bin` and `motion.json`. Poses named in `MOVES` (`people.js`) play recordings; the others are fixed signs such as the guard or the chop.
+- `art/arena_light.py`: renders the hall (`arena.jpg`) and its light (`env.bin`). Runs on its own with `pip install bpy`. `HOUSE` is how bright the house lights are.
 - `sound.js` (`Snd`): voices, crowd, echo, and where each sound comes from. `show` in `main.js` is the director: little scripts (`*opening`, `*between`, `*ending`) that say who walks, talks and gestures, in order.
 - `lines.json`: every spoken line. After editing it run `python art/voices.py <folder with the Kokoro model> [folder with recordings]`, which rewrites `voices.bin` and `voices.json`. A recording named like `c.start.0.wav` replaces the made-up voice for that line. Only use recordings of people who agreed to it; never copy a real person's voice.
 - `campaign.js`: the ten opponents and their stats (`LADDER`), saved progress.
@@ -72,4 +74,5 @@ Facts worth keeping:
 - The game is played around the middle of the ring (0,0). `stage` is how far from it you are: in your corner it is about 3.2 m, and `ride` brings it back to 0. In VR the world moves, on a flat screen the camera. `stage` must be 0 while boxing.
 - The ring is turned 45 degrees, so both corners are on the line between you and him.
 - After touching the opening, the walk or the people run `node test/walk.mjs` (must say "good walk").
+- After touching `motion.js`, `people.js` or the gestures run `node test/people.mjs` (must say "fluid").
 - Your own arms are a guess from head and glove (`aimArm` in `main.js`). Only for show, punches ignore them.

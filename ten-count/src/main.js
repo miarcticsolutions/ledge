@@ -101,9 +101,9 @@ function faceZone(n,swing){
 /* ============ RENDERER ============ */
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color('#05060a');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#14161c');
 const camera=new THREE.PerspectiveCamera(62,1,.03,60);scene.add(camera);
 const world=new THREE.Group();scene.add(world);
 const loads=[],loader=new THREE.TextureLoader(),AN=renderer.capabilities.getMaxAnisotropy();
@@ -112,9 +112,9 @@ const tex=(u,srgb=false,an=8)=>{let t;loads.push(new Promise((ok,no)=>{t=loader.
   const f=new Uint16Array(envB.slice().buffer),t=new THREE.DataTexture(f,512,256,THREE.RGBAFormat,THREE.HalfFloatType);t.mapping=THREE.EquirectangularReflectionMapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.wrapS=THREE.RepeatWrapping;t.needsUpdate=true;
   const p=new THREE.PMREMGenerator(renderer);scene.environment=p.fromEquirectangular(t).texture;p.dispose();t.dispose();
 }
-scene.environmentIntensity=.23;
+scene.environmentIntensity=.34;
 const key=new THREE.SpotLight("#ffe6c8",50,12,.62,.7,2);key.position.set(.55,4.7,1.15);key.target.position.set(0,1,-.75);key.castShadow=true;key.shadow.intensity=.82;key.shadow.mapSize.set(1536,1536);key.shadow.camera.near=1.5;key.shadow.camera.far=7;key.shadow.bias=-.0004;key.shadow.normalBias=.012;key.shadow.radius=3;world.add(key,key.target);
-const rim=new THREE.DirectionalLight('#9fc4ff',1.5);rim.position.set(-2.2,3.0,-3.6);world.add(rim);const rim2=new THREE.DirectionalLight('#ffb488',1.15);rim2.position.set(2.6,2.6,-3);world.add(rim2);
+const rim=new THREE.DirectionalLight('#c4d8ff',1.15);rim.position.set(-2.2,3.0,-3.6);world.add(rim);const rim2=new THREE.DirectionalLight('#ffdcc2',.8);rim2.position.set(2.6,2.6,-3);world.add(rim2);
 
 /* ============ MATERIALS ============ */
 const BLANK=new THREE.DataTexture(new Uint8Array([60,60,60,255]),1,1);BLANK.colorSpace=THREE.SRGBColorSpace;BLANK.needsUpdate=true;
@@ -192,7 +192,7 @@ function aimArm(g,side){const s=side==='left'?-1:1,iq=g.quaternion.clone().inver
   const el=V(0,0,.232).applyQuaternion(g.arm.quaternion).add(V(0,0,.10)),top=sh.sub(g.position).applyQuaternion(iq).sub(el),n=top.length();g.up.position.copy(el);g.up.scale.set(1,1,n);g.up.quaternion.setFromUnitVectors(back,top.divideScalar(n));}
 
 /* ============ THE OTHER PEOPLE ============ */
-const pctx={loader:tex,SKINL,world},crew={me:new Person(pctx,'coach',{lift:2.6}),him:new Person(pctx,'rival',{lift:4.6}),ref:new Person(pctx,'ref',{lift:1.5,shadow:true})};
+const pctx={loader:tex,SKINL,world},crew={me:new Person(pctx,'coach',{lift:2.3}),him:new Person(pctx,'rival',{lift:6.5}),ref:new Person(pctx,'ref',{lift:1.5,shadow:true})};
 
 /* ============ ARENA ============ */
 { const g=new THREE.BufferGeometry(),p=[],uv=[],ix=[],W=96,H=56,th0=0,th1=140*Math.PI/180,R=15;       // panorama cropped below the ring
@@ -376,7 +376,7 @@ function updateFoe(dt){
   }else if(foe.state!=='guard'){foe.state='guard';F.act=null;}
   if(F.act)F.act.t+=dt;
   roam(dt,o_);if(fighting&&!T.calm)for(const h of Object.values(hands))watch(h,o_);follow(dt);if(foe.walk)foe.walk.update(dt,Math.atan2(head.x-foe.walk.pos.x,head.z-foe.walk.pos.z),{s:F.s});const aim=foe.aim??=V(0,1.6,0);if(foe.reseat)aim.copy(head);foe.reseat=false;aim.x+=(head.x-aim.x)*(1-Math.exp(-2*dt));aim.z+=(head.z-aim.z)*(1-Math.exp(-2*dt));aim.y=G.eye;   // where you usually stand, so leaning away still works
-  F.update(dt,{spot,aim,eye:fighting||!foe.look?head:foe.look,walk:foe.walk,touch:foe.touch,ang:foe.ang,talk:Snd.mouth('f'),amble:!fighting,dist:G.dist+foe.off+(G.mode==='menu'?0:S.gap/100),guard:foe.guard,target:foe.target,fight:fighting,idle:G.phase==='idle'||G.phase==='intro',ko:G.phase==='over'&&G.him<=0,win:G.phase==='over'&&(G.me<=0||foe.cheer),tired:clamp((60-G.him)/60,0,1),brace:Object.values(hands).some(h=>h.speed>2.5)});
+  F.update(dt,{spot,aim,eye:fighting||!foe.look?head:foe.look,walk:foe.walk,touch:foe.touch,ang:foe.ang,talk:Snd.mouth('f'),amble:!fighting,dist:G.dist+foe.off+(G.mode==='menu'?0:S.gap/100),guard:foe.guard,target:foe.target,fight:fighting,idle:G.phase==='idle'||G.phase==='intro',ko:G.phase==='over'&&G.him<=0,win:G.phase==='over'&&(G.me<=0||foe.cheer),tired:clamp((60-G.him)/60,0,1),calm:T.calm,brace:Object.values(hands).some(h=>h.speed>2.5)});
   const o=F.out;foe.headPrev.copy(foe.headPos);foe.bodyPrev.copy(foe.bodyPos);foe.headPos.copy(o.head);foe.bodyPos.copy(o.body);
   arms.forEach((a,i)=>{a.prev.copy(a.p);a.p.copy(o.glove[i]);hisG[i].position.copy(F.gl[i].pos);hisG[i].quaternion.copy(F.gl[i].q);});
   if(foe.fresh){foe.headPrev.copy(foe.headPos);foe.bodyPrev.copy(foe.bodyPos);arms.forEach(a=>a.prev.copy(a.p));foe.fresh=false;}
@@ -440,7 +440,7 @@ const show={q:[],quiet:0,met:-1,flags:{},g:null,wait:0,gaze:null,turn:1,refPose:
   toCorner(){standAt(CORNER);if(G.mode==='flat')head.set(0,1.6,CORNER);},
   *say(who,key,i,gap=.3){const k=this.key(who,key);i??=Snd.pick(k);while(Snd.busy)yield .05;Snd.say(who,k,{i,pri:5});const l=Snd.line;yield()=>Snd.line!==l||!Snd.busy;if(gap)yield gap*(.8+.4*Math.random());},
   // both of you to the middle. He sets off a moment after you do, and nobody is in a hurry
-  *walkOut(){this.set=false;this.refPose='rest';crew.ref.go([[.86,-.70]],.8);yield .25;
+  *walkOut(){this.set=false;this.refPose='rest';crew.ref.go([[1.04,-.68]],.8);yield .25;
     if(S.walk)ride.to=0;yield .35;foe.walk.go([[.03,-1.9],[0,-1.06]],1.12);
     if(!S.walk){yield 1.7;this.dark=1;yield .4;standAt(0);this.dark=0;}
     yield()=>stage.z===0&&!foe.walk.moving&&!crew.ref.moving;},
@@ -449,15 +449,15 @@ const show={q:[],quiet:0,met:-1,flags:{},g:null,wait:0,gaze:null,turn:1,refPose:
     if(!again){yield*this.say('c','start');yield*this.say('c',id,0);}yield*this.say('c',id,1,.5);
     this.refPose='come';yield .35;yield*this.say('r','call',undefined,.15);this.refPose='come2';this.cue(.05,'c','go');yield .9;
     yield*this.walkOut();yield .3;
-    this.refPose='tell';yield*this.say('r','rules',undefined,.35);this.refPose='rest';yield*this.say('f','intro',undefined,.35);
+    this.refPose='talk';yield*this.say('r','rules',undefined,.35);this.refPose='rest';yield*this.say('f','intro',undefined,.35);
     yield*this.gloves('touch');yield*this.say('r','back',undefined,.1);yield*this.box();},
-  *gloves(k){this.refPose='tell2';yield*this.say('r',k,undefined,0);const q=V(head.x*.5,G.eye*.79,(head.z-1.06)*.5-.02);foe.touch=q;this.touched=0;let n=0;
+  *gloves(k){this.refPose='talk';yield*this.say('r',k,undefined,0);const q=V(head.x*.5,G.eye*.79,(head.z-1.06)*.5-.02);foe.touch=q;this.touched=0;let n=0;
     yield()=>{n++;const a=G.mode==='flat'?n>70:Object.values(hands).some(h=>h.pos&&now-h.seen<.3&&arms.some(a=>a.p.distanceTo(h.pos)<.19));if(a&&!this.touched){this.touched=now;thump(.18,true);hisG.forEach(g=>g.sq=.35);mine.left.sq=mine.right.sq=.35;}return this.touched?now-this.touched>.35:n>480;};
     foe.touch=null;yield .25;},
   *box(){startRound();foe.angTo=0;this.refPose='between';yield 1.0;yield*this.say('r','ready',undefined,.55);this.refPose='chop';yield .12;Snd.say('r','r.box',{i:0,pri:5});yield .12;setPhase('fight',T.roundTime);bell();this.refSide=1;this.refT=now+12;this.quiet=now+2;},
   skip(){if(!(G.phase==='intro'||G.phase==='rest')||this.jumping)return;this.q=[];Snd.hush();G.hold=0;this.run(this.jump());},
   *jump(){this.jumping=true;this.dark=1;yield .3;if(G.phase==='rest')this.nextRound();this.middle();this.dark=0;this.jumping=false;yield*this.box();},
-  middle(){this.set=false;foe.touch=foe.look=null;standAt(0);foe.walk=new Walk();foe.walk.place(0,-1.06,0);F.fresh=foe.fresh=true;crew.ref.place(.86,-.70,-1.3);},
+  middle(){this.set=false;foe.touch=foe.look=null;standAt(0);foe.walk=new Walk();foe.walk.place(0,-1.06,0);F.fresh=foe.fresh=true;crew.ref.place(1.04,-.68,-1.3);},
   nextRound(){G.me=Math.min(100,G.me+8/S.me);G.round++;G.msg='ROUND '+G.round;foe.ang=foe.off=0;Object.assign(G,{body:0,ate:{jab:0,cross:0,hook:0,uppercut:0}});},
   rest(){this.q=[];Snd.hush();this.run(this.between());},
   *between(){const a=G.ate,top=Object.keys(a).sort((x,y)=>a[y]-a[x])[0],acc=G.landed/Math.max(1,G.thrown),say=[];
@@ -475,7 +475,7 @@ const show={q:[],quiet:0,met:-1,flags:{},g:null,wait:0,gaze:null,turn:1,refPose:
     if(ko){r.go(won?[[sx*1.32,-1.0]]:[[sx*.72,-.72]],1.7);this.refPose='stop';yield .5;this.wave=true;Snd.say('r','r.over',{pri:5});yield 3.2;this.wave=false;this.refPose='rest';if(won){yield*this.say('c','win');yield .8;}else{yield*this.say('f','win');yield*this.say('c','lose');}
       if(won){this.refPose='up';yield*this.say('r','won');yield 2;this.refPose='rest';}return;}
     r.go([[sx*.80,-.60]],1.5);this.refPose='apart';yield .3;yield*this.say('r','time',0,.9);this.walkHim(null);this.refPose='rest';yield .8;
-    if(draw){this.refPose='tell';yield*this.say('r','draw');this.refPose='rest';return;}
+    if(draw){this.refPose='talk';yield*this.say('r','draw');this.refPose='rest';return;}
     r.go([won?[sx*.62,-.50]:[sx*.70,-1.0]],.7);yield 1;this.refPose='up';foe.cheer=!won;Snd.shout('roar',1);yield*this.say('r','won',undefined,1.4);this.refPose='rest';yield*this.say('f',won?'lose':'win');yield*this.say('c',won?'win':'lose');},
   // one short remark now and then, never a commentary track
   quip(who,key,chance,wait=3.2,pri=1){if(G.phase!=='fight'||now<this.quiet||Snd.busy||Math.random()>chance)return false;if(!Snd.say(who,this.key(who,key),{pri}))return false;this.quiet=now+wait+Math.random()*2.5;return true;},
@@ -494,20 +494,20 @@ const show={q:[],quiet:0,met:-1,flags:{},g:null,wait:0,gaze:null,turn:1,refPose:
     camera.updateMatrixWorld();const loc=p=>p&&camera.worldToLocal(world.localToWorld(p.clone()));
     const lvl=G.mode==='menu'?.22:G.phase==='fight'?clamp(.50+(G.combo>2?.3:0)+(Math.min(G.me,G.him)<30?.22:0),0,1):G.phase==='over'?.8:G.phase==='count'?.62:ride.v>.1?.6:.34;
     Snd.vol.voice=S.voice;Snd.vol.crowd=S.crowd;Snd.step(now,on?{c:loc(me.headW),h:loc(him.headW),f:loc(F.out?.head),r:loc(ref.headW)}:{},lvl);},
-  // which gesture goes with what is being said: chosen once for each couple of seconds, held, then let go
-  gesture(text,u){const n=u/1.7|0;if(/hands up|glove|guard|cheek|cover|chin/i.test(text)&&n%2===(text.length%2))return'guard';return['tell2','tell','rest','point','tell2','rest'][(text.length+n*2)%6];},
+  // he shows you the guard when he talks about it, otherwise he talks the way people do
+  gesture(text,u){return/hands up|glove|guard|cheek|cover|chin/i.test(text)&&u>.25&&u<2.4?'guard':'talk';},
   people(dt,me,him,ref){
     const k=clamp(F.s/(foeInfo().big||1)/1.088,.8,1.16),L=Snd.busy?Snd.line:null,who=L?.who||'',u=L?now-L.t0:0,fh=F.out?.head||V(0,1.6,-1),near=stage.z>1.5,talk=w=>({talk:Snd.mouth(w),shape:Snd.form(w)});me.s=him.s=ref.s=k;
     // ---- your coach: outside the ropes, one hand on the top one
-    {const t=who==='c',foeT=who==='f'||who==='h',pose=!near?(t||((now*.11)|0)%3===0?'clap':'rest'):t?(/go!|Go get|Let's go/i.test(L.text)?'clap':this.gesture(L.text,u)):'rest',two=['tell','guard','clap'].includes(pose);
-      me.update(dt,{look:near?(foeT?fh:who==='r'&&ref.headW?ref.headW:head):V(head.x*.5+fh.x*.5,1.5,(head.z+fh.z)/2),body:near?V(.10,1.4,CORNER-.9):V(0,1.4,CZ),pose,lean:near?13:8,bend:.35,rope:[ropeAt(true,SEAT+.22,1.385),two||(pose!=='rest')?null:ropeAt(true,SEAT-.20,1.385)],...talk('c'),mood:near?{down:t?.25:.1,up:.1}:{down:.3}});
+    {const t=who==='c',foeT=who==='f'||who==='h',pose=!near?(t||((now*.11)|0)%3===0?'clap':'rest'):t?(/go!|Go get|Let's go/i.test(L.text)?'clap':this.gesture(L.text,u)):'rest',two=pose!=='rest';
+      me.update(dt,{look:near?(foeT?fh:who==='r'&&ref.headW?ref.headW:head):V(head.x*.5+fh.x*.5,1.5,(head.z+fh.z)/2),body:near?V(.10,1.4,CORNER-.9):V(0,1.4,CZ),pose,lean:near?13:8,bend:.35,rope:[pose==='guard'||pose==='clap'?null:ropeAt(true,SEAT+.22,1.385),two?null:ropeAt(true,SEAT-.20,1.385)],reach:.8,over:{p:seat(true),n:V(.707,0,-.707),d:OUT,y:1.47},...talk('c'),mood:near?{down:t?.25:.1,up:.1}:{down:.3}});
     // ---- his: talking to him, too low for you to hear
     const t2=who==='h',gab=near&&!L&&this.set&&Math.sin(now*.7)>-.2;
-      him.update(dt,{look:t2&&near?head:near?V(0,1.62,HIS):fh,body:near?V(0,1.4,HIS+.5):V(0,1.4,CZ),pose:t2?'cup':gab?(((now*.5)|0)%2?'point':'rest'):!near&&((now*.13)|0)%3===0?'clap':'rest',lean:t2?14:10,bend:.3,rope:[t2||(!near&&((now*.13)|0)%3===0)?null:ropeAt(false,SEAT+.22,1.385),gab||t2||(!near&&((now*.13)|0)%3===0)?null:ropeAt(false,SEAT-.20,1.385)],talk:t2?Snd.mouth('h'):gab?Math.max(0,Math.sin(now*9)*Math.sin(now*3.7))*.5:0,shape:t2?Snd.form('h'):.5+.4*Math.sin(now*5),mood:{down:.3}});
+      him.update(dt,{look:t2&&near?head:near?V(0,1.62,HIS):fh,body:near?V(0,1.4,HIS+.5):V(0,1.4,CZ),over:{p:seat(false),n:V(-.707,0,.707),d:OUT,y:1.47},pose:t2?'cup':gab?'argue':!near&&((now*.13)|0)%3===0?'clap':'rest',lean:t2?14:10,bend:.3,rope:[t2||(!near&&((now*.13)|0)%3===0)?null:ropeAt(false,SEAT+.22,1.385),gab||t2||(!near&&((now*.13)|0)%3===0)?null:ropeAt(false,SEAT-.20,1.385)],talk:t2?Snd.mouth('h'):gab?Math.max(0,Math.sin(now*9)*Math.sin(now*3.7))*.5:0,shape:t2?Snd.form('h'):.5+.4*Math.sin(now*5),mood:{down:.3}});
       foe.look=near&&foe.walk&&!foe.walk.moving&&gab?him.headW:null;}
     // ---- the referee
     const mid=V((head.x+fh.x)/2,1.45,(head.z+fh.z)/2),w=ref.walk;let look=mid,body=mid,pose=this.refPose,lean=0,side=true;
-    if(G.phase==='fight'){body=look=mid;pose=who==='r'&&!/Box/.test(L.text)?'tell2':now-(this.quiet||0)<-1.2&&G.t>T.roundTime-1?'chop':'rest';lean=4;
+    if(G.phase==='fight'){body=look=mid;pose=who==='r'&&!/Box/.test(L.text)?'talk':now-(this.quiet||0)<-1.2&&G.t>T.roundTime-1?'chop':'rest';lean=4;
       const ca=Math.cos(-foe.ang),sa=Math.sin(-foe.ang),P=(x,z)=>[clamp(mid.x+x*ca+z*sa,-2.3,2.3),mid.z+z*ca-x*sa];
       if(now>this.refT&&!ref.moving){this.refT=now+11+Math.random()*9;const s=this.refSide;this.refSide=-s;ref.go([P(s*1.35,-1.75),P(0,-2.1),P(-s*1.35,-1.75),P(-s*1.72,-.95)],1.25);}
       else if(!ref.moving){const[x,z]=P(this.refSide*1.72,-.95);if(Math.hypot(x-w.pos.x,z-w.pos.z)>.5)ref.go([[x,z]],1.15);}}
@@ -515,8 +515,8 @@ const show={q:[],quiet:0,met:-1,flags:{},g:null,wait:0,gaze:null,turn:1,refPose:
     else if(this.wave){pose=((now*1.5)|0)%2?'cross':'uncross';look=G.him<=0?V(fh.x,.6,fh.z):head;body=V(0,1.4,-.6);}
     else if(who==='r')look=pose==='come'||pose==='come2'?(u<.9?head:fh):((u+.4)/1.7|0)%2?fh:head;
     else if(near)look=((now*.3)|0)%2?head:fh;else if(who==='f')look=fh;
-    if(near&&pose==='rest')body=V(-1,1.4,CZ+.2);
-    ref.update(dt,{look,body,pose,lean,side:G.phase==='fight'||G.phase==='over',quick:pose==='chop'?1.9:1,...talk('r'),mood:{down:.15}});
+    if(near&&pose==='rest')body=V(-1,1.4,CZ+.2);if(pose==='rest'&&G.phase!=='fight'&&!ref.moving&&((now*.09)|0)%2)pose='hip';
+    ref.update(dt,{look,body,pose,lean,reach:!near&&G.phase!=='calib'?.68:1,side:G.phase==='fight'||G.phase==='over',quick:pose==='chop'?1.9:1,...talk('r'),mood:{down:.15}});
     // ---- where a flat screen looks
     this.turn=1;this.gaze=near?(who==='c'&&!ride.v?me.eyeW:who==='r'?ref.eyeW:fh):fh;if(!near&&who==='r')this.turn=.62;if(foe.touch){this.turn=.25;this.gaze=V(fh.x,fh.y-.42,fh.z);}if(G.phase==='calib')this.gaze=null;if(G.phase==='over')this.gaze=V((fh.x+w.pos.x)/2,G.him<=0?1.05:1.5,(fh.z+w.pos.z)/2-.2);}
 };

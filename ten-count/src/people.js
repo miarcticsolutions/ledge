@@ -1,6 +1,6 @@
 // Everyone in the building who is not boxing: your coach, his coach and the referee. Made by art/people.py.
 import * as THREE from 'three';
-import {Fighter,Spring,V,Q,qe,sm,basis,clamp} from './fighter.js';import {Walk,legs,write} from './walk.js';
+import {Fighter,Spring,V,Q,qe,sm,basis,clamp} from './fighter.js';import {Walk,legs,write} from './walk.js';import {Motion,clear} from './motion.js';
 import bin from './people.bin';import data from './people.json';
 import cS from './cast/p_coach_skin.webp';import cSn from './cast/p_coach_skin_n.webp';import cC from './cast/p_coach_cloth.webp';import cCn from './cast/p_coach_cloth_n.webp';import cH from './cast/p_coach_hair.webp';import cE from './cast/p_coach_eye.webp';
 import hS from './cast/p_rival_skin.webp';import hSn from './cast/p_rival_skin_n.webp';import hC from './cast/p_rival_cloth.webp';import hCn from './cast/p_rival_cloth_n.webp';import hE from './cast/p_rival_eye.webp';
@@ -29,6 +29,8 @@ export const POSE={
   uncross:[[[.48,.12,.25],[.85,.45,.2],[-.1,.4,.9],'flat'],[[.48,.10,.25],[.85,.45,.2],[-.1,.4,.9],'flat']],
   up:[SIDE,[[.20,.62,.10],[.05,1,.05],[.9,0,.3],'flat']],
 };
+// poses that are not a fixed sign but simply how people move: which recordings to play
+const MOVES={rest:'idle',hip:'hip',talk:'talk',argue:'argue'};
 const CURL={loose:[[14,22,16],[18,26,18],[22,30,20],[26,32,22],[6,10,12]],open:[[2,6,5],[3,7,5],[5,9,6],[8,10,8],[-12,0,0]],flat:[[0,2,2],[0,2,2],[0,2,2],[0,3,2],[4,6,4]],fist:[[70,92,60],[72,94,60],[72,94,60],[72,92,58],[22,30,40]],
   point:[[2,4,3],[68,88,55],[70,90,55],[70,88,55],[20,28,36]],two:[[2,5,4],[6,10,6],[60,82,50],[66,84,50],[18,26,30]],grip:[[46,52,26],[48,54,28],[48,54,28],[46,52,26],[26,22,18]]};
 const un=(()=>{let b;return()=>b??=bin.slice().buffer;})();
@@ -39,7 +41,7 @@ function geoOf(who,part,names){const q=data.people[who].geo[part],b=un(),g=new T
   return g;}
 const FACE=['A','E','O','up','down','blink','grit'];
 export class Person extends Fighter{
-  constructor(ctx,who,{lift=1,shadow=false}={}){const P=data.people[who];super({names:data.names,parents:data.parents,heads:P.heads});this.who=who;this.walk=new Walk();this.hnd=[0,1].map(()=>new Spring(3,1.9,.86));this.hq=[Q(),Q()];this.curl=[0,1].map(()=>Array.from({length:5},()=>[10,15,10]));this.nod=new Spring(3,2,.6);this.mood={up:0,down:0,grit:0};this.blink=1;this.seed=Math.random()*50;this.pose='rest';this.grip=[0,0];
+  constructor(ctx,who,{lift=1,shadow=false}={}){const P=data.people[who];super({names:data.names,parents:data.parents,heads:P.heads});this.who=who;this.walk=new Walk();this.hnd=[0,1].map(()=>new Spring(3,1.9,.86));this.hq=[Q(),Q()];this.curl=[0,1].map(()=>Array.from({length:5},()=>[10,15,10]));this.nod=new Spring(3,2,.6);this.mood={up:0,down:0,grit:0};this.blink=1;this.seed=Math.random()*50;this.pose='rest';this.grip=[0,0];this.mo=new Motion();this.aw=[1,1];this.look_=new Spring(2,1.5,.92);
     // how each hand lies in the model: which way the fingers run, which way its back faces, and the hinge of every finger joint
     this.hand0=[0,1].map(k=>{const s=k?'.R':'.L',h=n=>this.H[this.ix[n+s]],w=h('wrist'),d=h('finger3-1').clone().sub(w).normalize(),n=d.clone().cross(h('finger2-1').clone().sub(h('finger5-1'))).normalize();if(n.y<0)n.negate();
       const pal=n.clone().negate(),tip=j=>V(P.tips[`finger${j}-3${s}`][0],P.tips[`finger${j}-3${s}`][1]+.833,P.tips[`finger${j}-3${s}`][2]);
@@ -59,22 +61,22 @@ export class Person extends Fighter{
   get moving(){return this.walk.moving;}
   /* look: point his eyes rest on. body: point his chest turns to (default look). pose, lean (degrees forward), rope: [left,right] points to hold on to, or null per hand.
      talk 0-1 how open, shape 0-1 round to wide. mood: {up,down,grit} face */
-  update(dt,{look,body,pose='rest',lean=0,bend=0,rope,talk=0,shape=.5,mood={},side=false,quick=1}){
+  update(dt,{look,body,pose='rest',lean=0,bend=0,rope,talk=0,shape=.5,mood={},side=false,quick=1,over=null,reach=1}){
     const s=this.s,t=this.t+=dt,ts=t+this.seed,W=this.walk,k1=r=>this.fresh?1:1-Math.exp(-r*dt),b0=body||look;W.update(dt,Math.atan2(b0.x-W.pos.x,b0.z-W.pos.z),{s,side});const g=W.body,wk=g.w,still=1-wk;
     const qr=Q().setFromAxisAngle(Y,W.face),iq=qr.clone().invert(),M=p=>p.clone().sub(W.pos).applyQuaternion(iq).divideScalar(s),D=v=>v.clone().applyQuaternion(iq);
     this.root.position.copy(W.pos);this.root.rotation.y=W.face;this.root.scale.setScalar(s);
     const busy=this.busy=(this.busy||0)+((talk>.02?1:0)-(this.busy||0))*(1-Math.exp(-3*dt)),tk=this.tk=(this.tk||0)+(talk-(this.tk||0))*(1-Math.exp(-26*dt)),shp=this.shp=(this.shp??.5)+(shape-(this.shp??.5))*(1-Math.exp(-16*dt));
     const ln=this.ln=(this.ln||0)+(lean-(this.ln||0))*k1(3.2),bd=this.bd=(this.bd||0)+(bend-(this.bd||0))*k1(3.2);
-    // ---- hips: weight on one leg, changing over every so often, never a statue
-    const br=Math.sin(ts*1.55),wt=Math.sin(ts*.31)+.5*Math.sin(ts*.19+2),ws=clamp(wt*1.3,-1,1)*still,H0=this.H[0];
-    this.P[0].set(ws*.030+g.sway,H0.y-.012-.016*wk+g.bob-bd*.10-.006*Math.abs(ws),H0.z-.004-ln*.0042);
-    const pq=qe(ws*3+g.yaw,2+ln*.25+g.lean*.4,-ws*2.6+g.roll);this.set('root',pq);const nod=this.nod.to([0,0,0],dt);
-    const qs=this.spine(pq,qe(-g.yaw*1.7-ws*3+Math.sin(ts*.9)*2.5*busy,1.5+ln*.85+g.lean*.6+br*.5+3*busy*tk,ws*3.4-g.roll*1.4+Math.sin(ts*.7)*1.2*busy));
+    // ---- hips and chest: a recorded person, standing, talking or walking. calm: how much of it a man with his hand on a rope has room for
+    const kind=MOVES[pose]||'idle',cm=(rope&&(rope[0]||rope[1]))||reach<.75?.55:1,calm=this.calm_=(this.calm_??cm)+(cm-(this.calm_??cm))*k1(2.5),m=this.mo.update(dt,kind),still_=still*calm,leg=this.limb[0].M1+this.limb[0].M2,br=Math.sin(ts*1.55),H0=this.H[0],I=Q();
+    this.P[0].set(m.pel.x*.75*leg*still_+g.sway,H0.y-.014+clamp(m.pel.y,-.07,0)*leg*still_+g.bob-.012*wk-bd*.10,H0.z-.004+m.pel.z*.6*leg*still_-ln*.0042);
+    const pq=I.clone().slerp(m.hip,.85*still_).multiply(qe(g.yaw,1+ln*.25+g.pitch+g.lean*.3,g.roll));this.set('root',pq);const nod=this.nod.to([0,0,0],dt);
+    const qs=this.spine(pq,pq.clone().invert().multiply(I.clone().slerp(m.chest,still_)).multiply(qe(g.cy,ln*1.05+g.cp+g.lean+br*.5,g.cr)));
     // ---- head: eyes get there first, the head follows, and it moves with the words
     const n1=this.pos('neck01').clone(),ld=M(look).sub(n1.clone().add(V(0,.17,.05))),ly=clamp(Math.atan2(ld.x,ld.z)/R,-68,68),lp=clamp(-Math.atan2(ld.y,Math.hypot(ld.x,ld.z))/R,-32,32);
-    const hy=this.hy=(this.hy??ly)+(ly-(this.hy??ly))*k1(5),hp=this.hpp=(this.hpp??lp)+(lp-(this.hpp??lp))*k1(5);
+    const lk=this.look_;if(this.fresh){lk.x.set([ly,lp]);lk.v.fill(0);}const[hy,hp]=lk.to([ly,lp],dt);
     const em=this.em=(this.em||0)+((talk>.55?1:0)-(this.em||0))*(1-Math.exp(-9*dt));
-    const qh=qe(hy*.88+Math.sin(ts*1.9)*2.2*busy+Math.sin(ts*.37)*1.5*still,hp*.85+nod[1]+em*4.5*busy+Math.sin(ts*2.7)*1.5*busy,Math.sin(ts*1.3)*2.6*busy+Math.sin(ts*.43)*1.2);
+    const qh=qe(hy*.88,hp*.85+nod[1]+em*2.5*busy,0).multiply(Q().slerp(m.nod,.85));
     ['neck01','neck02','neck03','head'].forEach((n,i)=>{this.pos(n);this.G[this.ix[n]].slerpQuaternions(qs,qh,[.3,.55,.8,1][i]);});this.pos('jaw');this.set('jaw',qh);
     if((this.blink-=dt)<-.14)this.blink=(Math.random()<.15?.25:1.5+Math.random()*3.5);const lid=this.blink<0?Math.sin(-this.blink/.14*Math.PI):0;
     if((this.dart=(this.dart||0)-dt)<0){this.dart=.5+Math.random()*1.8;this.dx=(Math.random()-.5)*5;this.dy=(Math.random()-.5)*3;}
@@ -84,17 +86,23 @@ export class Person extends Fighter{
     for(const o of this.face)for(const n in o.morphTargetDictionary)o.morphTargetInfluences[o.morphTargetDictionary[n]]=F[n]||0;
     const hc=V(0,.052,.03).applyQuaternion(qh).add(this.P[this.ix.head]),out=p=>p.multiplyScalar(s).applyQuaternion(qr).add(W.pos);this.headW=out(hc.clone().add(V(0,-.06,.09).applyQuaternion(qh)));this.eyeW=out(hc.clone().add(V(0,.01,.09).applyQuaternion(qh)));
     // ---- arms
-    const P=POSE[pose]||POSE.rest,chest=this.P[this.ix.spine01].clone().add(V(0,(this.H[this.ix['upperarm01.L']].y-this.H[this.ix.spine01].y)*.9,.02)),qc=qe(hy*.15*still,0);
+    const P=POSE[pose]||POSE.rest,chest=this.P[this.ix.spine01].clone().add(V(0,(this.H[this.ix['upperarm01.L']].y-this.H[this.ix.spine01].y)*.9,.02)),qc=qe(hy*.15*still,0),free=!!MOVES[pose],mid=this.P[0];
     for(let k=0;k<2;k++){const sg=k?-1:1,e=k?'.R':'.L',L=this.limb[k],h0=this.hand0[k],c=P[k],hold=rope&&rope[k],mir=v=>V(v[0]*sg,v[1],v[2]),atSide=c===SIDE;
       this.pos('clavicle'+e);const high=clamp((c[0][1]-.05)*1.6,0,1)*(hold?0:1);this.cl??=[0,0];this.cl[k]+=(high-this.cl[k])*k1(5);this.set('clavicle'+e,qs.clone().multiply(qe(-sg*3,0,sg*(2+br*.5+this.cl[k]*16))));this.pos('shoulder01'+e);this.set('shoulder01'+e,this.G[this.ix['clavicle'+e]]);const SH=this.pos('upperarm01'+e).clone();
-      let p,fd,up,sh=c[3];const sw=-g.swing*sg;                                                // arms swing against the legs
+      let p,fd,up,sh=c[3];
       if(hold){const q=M(hold);p=q;fd=V(sg*-.25,-.35,.9);up=V(sg*.15,.95,.35);sh='grip';}
+      else if(free){p=V(...this.hnd[k].x);fd=mir(c[1]);up=mir(c[2]);}
       else{p=mir(c[0]).applyQuaternion(atSide?pq:qs.clone().slerp(qc,.5)).add(chest);if(!atSide)p.add(V(Math.sin(ts*(1.7+k*.4))*.020*busy,Math.sin(ts*(2.3+k*.7)+k)*.018*busy+em*-.03,Math.sin(ts*1.9+k*2)*.022*busy+em*.03));
-        fd=mir(c[1]);up=mir(c[2]);if(atSide){p.add(V(0,.018*Math.abs(sw)+br*.003,0)).add(V(-sg*.012*wk,.05*Math.max(0,sw),.005+.20*sw));fd=V(-sg*.06,-1,.18+.55*sw);up=V(sg,.10,.30);}}
-      const sr=this.hnd[k];if(this.fresh){sr.x.set([p.x,p.y,p.z]);sr.v.fill(0);}const x=sr.to([p.x,p.y,p.z],dt,(hold?3.2:atSide&&wk>.3?5:1.9)*quick,.86),hand=V(x[0],x[1],x[2]);
+        fd=mir(c[1]);up=mir(c[2]);}
+      // where the recorded arm is, on this man's own shoulder and with his own arm length
+      const fr_=free&&!hold,sr=this.hnd[k],was=(this.was??=[V(),V()])[k],wv=(this.wv??=[V(),V()])[k];if(!fr_&&this.aw[k]>0){sr.x.set([was.x,was.y,was.z]);sr.v.set([wv.x,wv.y,wv.z]);}      // from a recording to a sign: on from wherever the hand is, at the speed it has
+      const at=this.aw[k]=!fr_?0:this.fresh?1:Math.min(1,this.aw[k]+dt*quick/.7),aw=at*at*at*(at*(6*at-15)+10),AL=L.L1+L.L2,a=m.arm[k],wa=g.arm[k],rc=this.rc=(this.rc??reach)+(reach-(this.rc??reach))*k1(1.5),mw=a.w.clone().multiply(V(rc,a.w.y>0?rc:1,rc)).lerp(wa.w,wk),me=a.e.clone().lerp(wa.e,wk),line=mw.clone().multiplyScalar(.5).sub(me).normalize(),mf=a.f.clone().lerp(line,wk).normalize(),mb=a.b.clone().lerp(V(sg,.1,.25),wk).normalize();
+      const cur=V(0,0,0);{const w_=mw.multiplyScalar(AL*.985).add(SH),q=w_.addScaledVector(mf,h0.len);if(q.y<chest.y)clear(q,mid,this.who==='coach'?.265:.25,.19);if(over){const wq=out(q.clone()),d=wq.sub(over.p).dot(over.n),y=(over.y/s);const ov=this.ov??=[0,0],o_=Math.max(0,y-q.y)*sm(over.d-.20,over.d-.04,d);ov[k]+=(o_-ov[k])*k1(7);q.y+=ov[k];}      // hands go over the rope, not through it
+        cur.copy(q);if(free&&!hold)sh=q.y>chest.y-.40&&wk<.5?'open':'loose';}
+      if(this.fresh){const q=fr_?cur:p;sr.x.set([q.x,q.y,q.z]);sr.v.fill(0);}const x=sr.to([p.x,p.y,p.z],dt,(hold?2.6:1.9)*quick,.86),hand=V(x[0],x[1],x[2]).lerp(cur,aw);if(!this.fresh&&dt>0)wv.copy(hand).sub(was).divideScalar(dt).clampLength(0,3);was.copy(hand);
       // the wrist: bends about 50 degrees, no more
-      const want=basis(fd.normalize(),up.normalize());if(this.fresh)this.hq[k].copy(want);else this.hq[k].slerp(want,1-Math.exp(-(hold?9:6.5)*quick*dt));const q=this.hq[k],hd=V(0,1,0).applyQuaternion(q),hn=V(1,0,0).applyQuaternion(q);
-      const pole=V(sg*(atSide?.35:.50),-.8,-.75);let gd=hd.clone(),Wp,I;for(let i=0;i<6;i++){Wp=hand.clone().addScaledVector(gd,-h0.len);I=this.limbs(k,SH,Wp,pole);const an=I.f.angleTo(hd);gd=an<1e-3?hd.clone():I.f.clone().lerp(hd,Math.min(1,.85/an)).normalize();}
+      const want=basis(fd.normalize(),up.normalize()).slerp(basis(mf,mb),aw);if(this.fresh)this.hq[k].copy(want);else this.hq[k].slerp(want,1-Math.exp(-(hold?9:6.5+9*aw)*quick*dt));const q=this.hq[k],hd=V(0,1,0).applyQuaternion(q),hn=V(1,0,0).applyQuaternion(q);
+      const pole=(this.pl??=[V(),V()])[k];{const n=V(sg*.50,-.8,-.75).normalize().lerp(me.addScaledVector(V(sg*.3,-.3,-.9),.05).normalize(),aw);if(this.fresh)pole.copy(n);else pole.lerp(n,1-Math.exp(-14*dt)).normalize();}let gd=hd.clone(),Wp,I;for(let i=0;i<6;i++){Wp=hand.clone().addScaledVector(gd,-h0.len);I=this.limbs(k,SH,Wp,pole);const an=I.f.angleTo(hd);gd=an<1e-3?hd.clone():I.f.clone().lerp(hd,Math.min(1,.85/an)).normalize();}
       const qu=basis(I.u,I.n).multiply(L.ru),qf=basis(I.f,I.n).multiply(L.rf),bq=this.G[this.ix['clavicle'+e]],swing=Q().setFromUnitVectors(L.ud.clone().applyQuaternion(bq),I.u).multiply(bq),qh_=basis(gd,hn).multiply(h0.inv);
       // the two bones of the forearm roll with the hand
       const rel=qf.clone().invert().multiply(qh_),ax=this.fa0??=[0,1].map(j=>this.H[this.ix['wrist'+(j?'.R':'.L')]].clone().sub(this.H[this.ix['lowerarm01'+(j?'.R':'.L')]]).normalize()),d=V(rel.x,rel.y,rel.z).dot(ax[k]);let tw=2*Math.atan2(d,rel.w);tw=Math.atan2(Math.sin(tw),Math.cos(tw));const roll=u=>qf.clone().multiply(Q().setFromAxisAngle(ax[k],tw*u));

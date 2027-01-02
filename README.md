@@ -11,3 +11,7 @@ Play: https://miarcticsolutions.github.io/ledge/
 | Skyscraper ledge walk | https://miarcticsolutions.github.io/ledge/ledge-walk/ | `ledge-walk/` |
 
 Changes are listed in `CHANGELOG.md`. Instructions for Claude are in `CLAUDE.md`.
+
+## Credits
+
+Box Out: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
