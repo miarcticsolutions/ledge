@@ -4,9 +4,9 @@ const sleep=ms=>p.waitForTimeout(ms);
 for(let i=0;i<10;i++){
  const r=await p.evaluate(async i=>{const g=game,V=(...a)=>g.head.clone().set(...a);g.G.mode='flat';g.head.set(0,1.6,0);
   if(i===0){g.G.dist=.84;g.intro();}
-  {const h=[];for(const k of['me','him'])g.crew[k].root.traverse(o=>{if(o.isSkinnedMesh){const a=o.geometry.attributes.position.array;let q=0;for(let j=0;j<a.length;j+=7)q+=a[j]*(j%13);h.push(q.toFixed(4));}});const j=h.join();if((window.shape??=j)!==j)throw new Error('the coaches changed shape with the opponent');}
-  const who=g.LADDER[g.C.sel].id,ph=g.G.phase;let n=0;while(g.G.phase!=='count'&&n++<900){g.head.set(0,1.6,0);g.step(1/60,{});}
-  n=0;while(g.G.phase!=='fight'&&n++<400)g.step(1/60,{});
+  {const h=[];for(const k of['me','him','ref'])g.crew[k].root.traverse(o=>{if(o.isSkinnedMesh){const a=o.geometry.attributes.position.array;let q=0;for(let j=0;j<a.length;j+=7)q+=a[j]*(j%13);h.push(q.toFixed(4));}});const j=h.join();if((window.shape??=j)!==j)throw new Error('the coaches or the referee changed shape with the opponent');}
+  const who=g.LADDER[g.C.sel].id,ph=g.G.phase;let n=0;while(g.G.phase!=='count'&&n++<4200){g.head.set(0,1.6,g.stage.z);g.step(1/60,{});}if(g.stage.z)throw new Error('the walk did not end in the middle');
+  n=0;while(g.G.phase!=='fight'&&n++<600)g.step(1/60,{});
   // how dangerous is he to someone standing still, over one minute
   g.G.me=100;let dealt=0,att=0,prev='';g.G.t=60;for(let k=0;k<3590;k++){const m=g.G.me;g.head.set(0,1.6,0);g.step(1/60,{});dealt+=Math.max(0,m-g.G.me);g.G.me=100;if(g.foe.state==='strike'&&prev!=='strike')att++;prev=g.foe.state;}
   const d2=[g.F.out.head.y-0,g.T.rounds];g.G.me=100;g.G.t=50;return{who,ph,attacksPerMin:att,damagePerMin:Math.round(dealt),headY:+d2[0].toFixed(2),rounds:d2[1]};},i);

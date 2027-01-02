@@ -12,6 +12,11 @@ Newest first. One line per change.
 - 2027-01-01: Added to the collection, with a cover and a home page card. Renamed from Live Range VR.
 
 ## Box Out
+- 2027-01-02: The fight now begins in your corner. Your coach talks to you from outside the ropes, the referee calls both of you in, you walk to the middle, hear the rules, touch gloves, and he starts the round. Between rounds you go back to your corner. New setting: Walk to the middle (smooth walk, or a short fade if the walk makes you dizzy).
+- 2027-01-02: A referee. He starts and stops every round, keeps out of the way while you box, waves off a knockout and points out the winner.
+- 2027-01-02: Three new people with their own faces, clothes and real hands: your coach, his coach and the referee. None of them looks like a boxer any more. Their lips, eyes and hands move while they talk.
+- 2027-01-02: Opponents walk like people: heel first, feet that stay where they are put, gloves low. They turn round and walk back to their corner when the bell goes.
+- 2027-01-02: Voices recorded again. Every line rewritten the way people talk, one clean voice per person without bending its pitch, natural pauses, better sound quality. Real recordings can be dropped in later.
 - 2027-01-02: Opponents defend themselves. They watch your fist and slip, duck or lean back, circle round you and step out of range. Fast punches, combinations, body shots and countering beat them. New setting: His dodging.
 - 2027-01-02: Corner coaches. Yours gives advice before the fight and between rounds, based on how the round went. His leans on the ropes behind him. Raise both fists (or press Enter) to skip the talk.
 - 2027-01-02: Voices for both coaches and all ten opponents, who trash talk before and during the fight, with words on the big screen. Crowd sound and arena echo. New settings: Voices and Crowd.

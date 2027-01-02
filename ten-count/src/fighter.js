@@ -84,7 +84,9 @@ export class Fighter{
     if(this.fresh){this.home.copy(want);}
     if(this.fresh)this.hv.set(0,0,0);if(!ko){const w=2/(go?(A.phase==='tell'?.15:.065):o.amble?.62:.30),x=w*dt,k=1/(1+x+.48*x*x+.235*x*x*x);       // eases in and out: a body has weight, it cannot start at full speed
       for(const a of['x','z']){const d=this.home[a]-want[a],q=(this.hv[a]+w*d)*dt;this.hv[a]=(this.hv[a]-w*q)*k;this.home[a]=want[a]+(d+q)*k;}}
-    const to=o.eye.clone().sub(this.home);let yw=Math.atan2(to.x,to.z);yw=clamp(yw,-.9,.9);this.yaw+=(yw-this.yaw)*(this.fresh?1:1-Math.exp(-5*dt));
+    // walking in, or standing about in his corner: the walk carries him, upright, gloves low
+    const W_=o.walk,wk=W_&&W_.body,u_=this.upr=this.fresh?(W_?1:0):(this.upr||0)+((W_?1:0)-(this.upr||0))*(1-Math.exp(-(W_?3.2:4.2)*dt));if(W_){this.home.copy(W_.pos);this.hv.copy(W_.vel);this.adv=0;}
+    const to=o.eye.clone().sub(this.home);let yw=Math.atan2(to.x,to.z);yw=clamp(yw,-.9,.9);this.yaw=W_?W_.face:this.yaw+(yw-this.yaw)*(this.fresh?1:1-Math.exp(-5*dt));
     this.root.position.copy(this.home);this.root.rotation.y=this.yaw;this.root.scale.setScalar(s);
     const iq=Q().setFromAxisAngle(Y,-this.yaw),M=p=>p.clone().sub(this.home).applyQuaternion(iq).divideScalar(s);   // world to model space
     // ---- slips and weaves
@@ -94,21 +96,22 @@ export class Fighter{
     const go_=A&&A.phase==='strike',mix=(a,z,u)=>{const l=(x,y)=>x+(y-x)*u;return{hip:l(a.hip,z.hip),sp:l(a.sp,z.sp),lean:l(a.lean,z.lean),side:l(a.side,z.side),p:a.p.map((v,i)=>l(v,z.p[i])),heel:l(a.heel,z.heel)};};
     const ph=A?(A.phase==='tell'?A.tell:go_?mix(A.tell,A.hit,sm(-.05,.62,A.t/A.time)):A.t<.05?A.hit:null):null,pt=go_?mix(A.tell,A.hit,sm(.08,.85,A.t/A.time)):ph,bs=pt||{sp:0,lean:0,side:0},b=ph||{hip:0,sp:0,lean:0,side:0,p:[0,0,0],heel:0},f=A&&A.phase==='strike'?1.7/A.time:A&&A.phase==='tell'?3.0:A?2.9:ev?6.5:out?4:2.5;
     const bn=o.fight||o.idle?1:.4,bp=(this.beat=(this.beat||0)+dt*11.2*this.style.pace),br=Math.sin(t*(o.tired?4.2:2.6)),tired=o.tired||0;
-    const h=this.hip.to([-34+b.hip,2,0,b.p[0]+dg[0]*.55,b.p[1]+dg[1]*.75-tired*.02,b.p[2]+dg[2]*.6,b.heel],dt,f,.85);
-    const sp=this.sp.to([bs.sp-2,16+bs.lean+tired*4+dg[1]*-60+Math.min(0,dg[2])*120,bs.side-dg[0]*150],dt,f,.8);
-    const bob=Math.sin(bp)*.010*bn,sway=Math.sin(bp*.5)*.012*bn;
-    const hx=this.hp.x;let pel=V(h[3]+sway+hx[0]*.5,.872+(this.tall-TALL)+h[4]+bob,h[5]+.01+hx[2]*.4),pq=qe(h[0]+Math.sin(bp*.5)*2*bn,h[1],0);
+    const h=this.hip.to([-34*(1-u_)+b.hip+(wk?wk.yaw:0),2,0,b.p[0]+dg[0]*.55,b.p[1]+dg[1]*.75-tired*.02+u_*(this.H[0].y-.016-.872-(this.tall-TALL)),b.p[2]+dg[2]*.6,b.heel],dt,wk?6:f,.85);
+    const sp=this.sp.to([(bs.sp-2)*(1-u_)-(wk?wk.yaw*1.6:0),16*(1-u_)+3*u_+(wk?wk.lean:0)+bs.lean+tired*4+dg[1]*-60+Math.min(0,dg[2])*120,bs.side-dg[0]*150+(wk?u_*(1-wk.w)*3*(Math.sin(t*.83)+.4*Math.sin(t*.51+2)):0)],dt,f,.8);
+    // waiting to fight: weight from one leg to the other, now and then a little bounce to stay loose
+    const idle=wk?u_*(1-wk.w):0,loose=idle*sm(.1,.8,Math.sin(t*.47+1)),wv=Math.sin(t*.83)+.4*Math.sin(t*.51+2);
+    const bob=Math.sin(bp)*.010*bn*(1-u_)*(wk?1-wk.w:1)+(wk?wk.bob:0)+loose*.013*Math.sin(t*10.5)-idle*.020-(wk?u_*wk.w*.016:0),sway=Math.sin(bp*.5)*.012*bn*(1-u_)+(wk?wk.sway+wv*.026*idle:0);
+    const hx=this.hp.x;let pel=V(h[3]+sway+hx[0]*.5,.872+(this.tall-TALL)+h[4]+bob,h[5]+.01+hx[2]*.4),pq=qe(h[0]+Math.sin(bp*.5)*2*bn*(1-u_),h[1],wk?wk.roll-wv*2.4*idle:0);
     // ---- knockdown: legs go, he drops onto the canvas on his back
     const F=this.fall,down=sm(.30,.84,F),fx=down,lie=sm(.60,.88,F);
     if(F>0){const k0=sm(0,.18,F),base=pel.clone();
       pel.set(THREE.MathUtils.lerp(base.x,.02,down),keys(F,[[0,base.y],[.28,base.y-.20],[.64,.150],[.71,.172],[.80,LIE.pel],[1,LIE.pel]]),keys(F,[[0,base.z],[.28,base.z-.06],[.64,-.40],[.84,-.47],[1,-.47]]));
       pq=Q().slerpQuaternions(pq,qe(-7,0,0),down).multiply(qe(0,keys(F,[[0,0],[.28,6],[.64,-42],[.84,LIE.pitch],[1,LIE.pitch]]),3*lie));}
-    const S=n=>this.set(n,this.G[this.ix[n]]);
-    this.P[0].copy(pel);this.set('root',pq);
+        this.P[0].copy(pel);this.set('root',pq);
     const sd=qe(sp[0]*(1-lie),F>0?keys(F,[[0,sp[1]],[.28,sp[1]+12],[.62,30],[.80,LIE.spine-3],[.88,LIE.spine],[1,LIE.spine]])+br*.7:sp[1]+br*.7,sp[2]*(1-down)),qs=this.spine(pq,sd);
     // ---- head: eyes on the player, chin down, snaps when hit
     const hd=this.hd.to([0,0,0],dt),hp=this.hp.to([0,0,0],dt),n1=this.pos('neck01').clone(),em=M(o.eye),ld=em.clone().sub(n1.clone().add(V(0,.17,.05))),ly=clamp(Math.atan2(ld.x,ld.z)/D2R,-35,35),lp=clamp(-Math.atan2(ld.y,Math.hypot(ld.x,ld.z))/D2R,-25,25);
-    let qh=qe(ly*.8+clamp(hd[0],-62,62)+(A&&A.phase==='strike'?0:0),lp*.6+7+clamp(hd[1],-46,34),clamp(hd[2],-28,28)+sp[2]*.35);
+    let qh=qe(ly*.8+clamp(hd[0],-62,62)+(A&&A.phase==='strike'?0:0),lp*.6+7+clamp(hd[1],-46,34),clamp(hd[2],-28,28)+sp[2]*.35+idle*(4*Math.sin(t*.62+1)+(o.talk?3*Math.sin(t*2.9):0)));
     if(F>0)qh=qh.clone().slerp(qs.clone().multiply(qe(LIE.headYaw*sm(.45,.95,F),keys(F,[[0,0],[.25,20],[.66,24],[.80,LIE.head-5],[.87,LIE.head+6],[.95,LIE.head],[1,LIE.head]]),LIE.headRoll*lie)),sm(.05,.3,F));
     ['neck01','neck02','neck03','head'].forEach((n,i)=>{this.pos(n);this.G[this.ix[n]].slerpQuaternions(qs,qh,[.3,.55,.8,1][i]);});
     this.wince=Math.max(0,this.wince-dt*2.2);if((this.blink-=dt)<-.13)this.blink=1.4+Math.random()*3;
@@ -125,6 +128,8 @@ export class Fighter{
       // where the glove wants to be, and how the fist is turned
       const fl=qe(ly*.6);let g=(open?lg:hg)[k].clone().add(V(Math.sin(bp*.5+k*1.7)*.008,Math.sin(bp+k)*.007+br*.004,Math.sin(bp*.5+k)*.006)).applyQuaternion(fl).add(hc),pole=V(sg*.42,-1,-.12).applyQuaternion(pq.clone().slerp(Q(),.5)),fw=open?V(-sg*.12,.42,.9):V(-sg*.10,.93,.36),up=open?V(sg*.75,.55,-.3):V(sg*.80,-.10,.58),fr=mine&&A.phase==='recover'?5.6:k?4.0:4.6;
       if(!open&&!mine&&o.brace)g.z+=.03;
+      if(u_>.01&&!mine){const sw=wk?-wk.swing*sg:0,low=V(sg*.215,-.515+.03*Math.abs(sw),.150+.13*sw).add(hc);low.y+=Math.sin(t*2.1+k)*.012-loose*.02*Math.sin(t*10.5-.6);low.x+=sg*.02*Math.sin(t*.9+k*2);low.z+=idle*.03*Math.sin(t*1.1+k*2.4);{const tg=this.tg??=[0,0],on=o.talk!==undefined&&(this.say_=(this.say_||0)*Math.exp(-dt*1.6)+(o.talk>.1?dt*5:0))>.6&&((t/2.2|0)%2===k);tg[k]+=((on?1:0)-tg[k])*(1-Math.exp(-4*dt));low.lerp(V(sg*.13,-.27+.03*Math.sin(t*6.5),.34).add(hc),tg[k]*idle);}g.lerp(low,u_);fw.lerp(V(-sg*.20,-.15,1),u_);up.lerp(V(sg*.85,.45,0),u_);fr=3;}
+      if(o.touch){const q=M(o.touch);q.x+=sg*.062;g.copy(q);fw=V(-sg*.10,.18,1);up=V(sg*.25,1,0);fr=2.4;}
       if(mine&&A.phase==='tell'){g=V(...A.hand).applyQuaternion(fl).add(hc);fr=3.4;const r=sm(.15,.8,A.t/.45);
         if(A.name==='uppercut'){fw=V(0,.45,.9);up.lerp(V(-.2,-.75,.6),r);pole=V(-.35,-1,-.5);}if(A.name==='hook'){pole.lerp(V(1,-.25,-.35),r);fw=V(-.45,.6,.65);up.lerp(V(.55,.8,.1),r);}}
       if(this.win>.02){g.lerp(V(sg*.34,.62+Math.sin(t*6+k)*.03,.05).add(hc),this.win);pole.lerp(V(sg,-.3,.3),this.win);}
@@ -173,10 +178,11 @@ export class Fighter{
     for(let k=0;k<2;k++){const e=k?'.R':'.L',ft=this.feet[k],L=this.limb[k],piv=k&&A&&A.phase==='strike'&&A.arm===1?34:0,want=base[k].clone();
       const ww=want.multiplyScalar(s).applyQuaternion(qr).add(this.home);
       if(this.fresh){ft.p.copy(ww);ft.t=1;}
-      const other=this.feet[1-k];if(ft.t>=1&&!ko&&other.t>=.75&&ft.p.distanceTo(ww)>(A&&A.phase==='strike'&&k===0?.03:.055)){ft.t=0;ft.from.copy(ft.p);}
-      if(ft.t<1){ft.t=Math.min(1,ft.t+dt/(A&&A.phase==='strike'?.13:.17));const u=ft.t;ft.p.lerpVectors(ft.from,ww,u*u*(3-2*u));ft.lift=Math.sin(u*3.14)*.032;}else ft.lift=0;
-      ft.yaw+=(yaws[k]+piv-ft.yaw)*(1-Math.exp(-14*dt));if(this.fresh)ft.yaw=yaws[k];
-      const hl=(this.heel[k]+(k?h[6]*.75:0)+Math.sin(bp+k)*4*bn),bq=qe(ft.yaw),fq=qe(ft.yaw,hl),ball=M(ft.p);ball.y=.049+ft.lift+Math.sin(Math.max(0,Math.sin(bp)))*.0;
+      const wf=W_&&W_.feet[k];if(wf){ft.p.copy(wf.p);ft.t=1;ft.yaw=(wf.yaw-W_.face)*57.3;}this.wb??=[0,0];this.wb[k]=wf?(this.fresh?1:this.wb[k]+(1-this.wb[k])*(1-Math.exp(-6*dt))):ft.t<1?this.wb[k]*(1-ft.t):this.wb[k];
+      const other=this.feet[1-k];if(!wf&&ft.t>=1&&!ko&&other.t>=.75&&ft.p.distanceTo(ww)>(A&&A.phase==='strike'&&k===0?.03:.055)){ft.t=0;ft.from.copy(ft.p);}
+      if(ft.t<1){ft.t=Math.min(1,ft.t+dt/(A&&A.phase==='strike'?.13:.17));const u=ft.t;ft.p.lerpVectors(ft.from,ww,u*u*(3-2*u));ft.lift=Math.sin(u*3.14)*.032;}else ft.lift=0;if(wf)ft.lift=wf.lift/s+Math.max(0,Math.sin(-wf.pitch/57.3))*.165;
+      if(!wf){ft.yaw+=(yaws[k]+piv-ft.yaw)*(1-Math.exp(-14*dt));if(this.fresh)ft.yaw=yaws[k];}
+      const hl=wf?wf.pitch:(this.heel[k]+(k?h[6]*.75:0)+Math.sin(bp+k)*4*bn)*(1-this.wb[k]),bq=qe(ft.yaw),fq=qe(ft.yaw,hl),ball=M(ft.p);ball.y=.049+ft.lift;ball.add(V(0,0,.085*this.wb[k]).applyQuaternion(bq));
       const an=ball.clone().sub(L.ball.clone().applyQuaternion(fq));if(F>0){const u=sm(k?.26:.34,k?.86:.80,F),q=LIE.foot[k],r=V(q[0],q[1],pel.z+q[2]*(L.M1+L.M2));an.lerp(r,u);an.y+=Math.sin(u*3.14)*(k?.07:.10);fq.slerp(qe(0,0,LIE.splay[k]).multiply(qe(0,-74)),u);bq.slerp(fq,u);}const HP=this.pos('upperleg01'+e).clone();const d=an.clone().sub(HP);let Dn=d.length(),mx=(L.M1+L.M2)*.996;if(Dn>mx){d.setLength(mx);an.copy(HP).add(d);Dn=mx;}d.normalize();
       const a=(L.M1*L.M1-L.M2*L.M2+Dn*Dn)/(2*Dn),hh=Math.sqrt(Math.max(0,L.M1*L.M1-a*a)),pl=V(k?-.12:.10,0,1).applyQuaternion(qe(ft.yaw*.8));if(F>0)pl.lerp(V(0,1,.4),sm(.2,.5,F)).lerp(V(...LIE.knee[k]),sm(.62,.92,F));pl.addScaledVector(d,-pl.dot(d)).normalize();
       const K=HP.clone().addScaledVector(d,a).addScaledVector(pl,hh),n=d.clone().cross(pl).multiplyScalar(-1);

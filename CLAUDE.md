@@ -46,9 +46,9 @@ npm test          # needs Google Chrome
 
 - `main.js`: game loop, punch detection (`Hand`, `punchType`, `checkPunch`), rounds, menu, ladder screen. Tuning values are in `T` at the top.
 - `fighter.js`: the opponent's skeleton, stance, footwork, punches (`PUNCH`), knockdown (`LIE`).
-- `coach.js`: the two cornermen (`Second`: walking, poses, talking). Clothes come from `art/coach.py`, which runs on its own. They have no hands, so they always wear mitts.
-- `sound.js` (`Snd`): voices, crowd, echo, and where each sound comes from. `show` in `main.js` decides who stands where and who says what.
-- `lines.json`: every spoken line. After editing it run `python art/voices.py <folder with the Kokoro model>`, which rewrites `voices.bin` and `voices.json`. Voices are synthetic; never copy a real person's.
+- `people.js` (`Person`): your coach, his coach and the referee. Poses are in `POSE`, finger shapes in `CURL`. `walk.js` (`Walk`): the steps, shared with the opponent. Both coaches and the referee are built by `art/people.py` (from MakeHuman's public-domain data), which writes `people.bin`, `people.json` and `cast/p_*`.
+- `sound.js` (`Snd`): voices, crowd, echo, and where each sound comes from. `show` in `main.js` is the director: little scripts (`*opening`, `*between`, `*ending`) that say who walks, talks and gestures, in order.
+- `lines.json`: every spoken line. After editing it run `python art/voices.py <folder with the Kokoro model> [folder with recordings]`, which rewrites `voices.bin` and `voices.json`. A recording named like `c.start.0.wav` replaces the made-up voice for that line. Only use recordings of people who agreed to it; never copy a real person's voice.
 - `campaign.js`: the ten opponents and their stats (`LADDER`), saved progress.
 - `page.html`: the page and its styles; the built script goes where `/*GAME*/` is.
 - `cast/`, `*.bin`, `*.json`, `*.jpg`: generated art. `art/` has the Python and Blender scripts that made it, for reference. They use absolute paths and the MakeHuman repo, so they need adapting before they run again. Not needed for normal changes.
@@ -69,4 +69,7 @@ Facts worth keeping:
 - His wrist may only tilt `WRIST` (5) degrees: the cuff is long, and more pushes the forearm through it.
 - Swollen eyes: `H`, `eyes`, `hurtMe`, `seeHurt` in `main.js`. Drawn per eye, strength follows `G.me`, setting `S.hurt`.
 - Gloves: one shared grey model (`glove.bin`, `cast/glove_*.webp`), dyed per boxer by `DYE` in `main.js`. Rebuild with `art/glove2.py`, which does run on its own. Judge them from the player's eyes, not only close up.
+- The game is played around the middle of the ring (0,0). `stage` is how far from it you are: in your corner it is about 3.2 m, and `ride` brings it back to 0. In VR the world moves, on a flat screen the camera. `stage` must be 0 while boxing.
+- The ring is turned 45 degrees, so both corners are on the line between you and him.
+- After touching the opening, the walk or the people run `node test/walk.mjs` (must say "good walk").
 - Your own arms are a guess from head and glove (`aimArm` in `main.js`). Only for show, punches ignore them.
