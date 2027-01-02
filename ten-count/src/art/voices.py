@@ -13,11 +13,12 @@ D=sys.argv[1];REC=Path(sys.argv[2]) if len(sys.argv)>2 else None;SR=24000;rng=np
 _o=rt.SessionOptions();_o.intra_op_num_threads=1;K=Kokoro.from_session(rt.InferenceSession(D+'/kokoro-v1.0.onnx',_o,providers=['CPUExecutionProvider']),D+'/voices-v1.0.bin')
 mix=lambda **v:sum(K.get_voice_style(n)*w for n,w in v.items())
 # One whole voice each, never pitched up or down: bending a voice is what makes it sound like a machine. Second number: pace
-WHO={'c':('am_michael',.98),'h':('am_eric',1.04),'r':('am_fenrir',1.0),'pell':('am_puck',1.06),'vance':('am_liam',1.0),'tarr':('am_onyx',.90),
+WHO={'c':('am_michael',.98),'h':('am_eric',1.04),'r':({'am_michael':.55,'am_onyx':.45},.93),'pell':('am_puck',1.06),'vance':('am_liam',1.0),'tarr':('am_onyx',.90),
  'okada':('am_puck',1.10),'moreau':('bm_fable',.94),'cruz':('am_echo',1.05),'hale':('am_adam',1.08),'cole':('bm_lewis',.94),'amari':('bm_daniel',.97),'steele':('bm_george',.90)}
-LOUD={'nice','ouch','miss','finish','ten','win','shout','hurt','hit','slip','taunt','box','time','over','out','call'}
+CALM={'call','box','time','over','out'}      # a referee does not shout these, he says them low and firm
+LOUD={'t_duck','t_slip','t_right','nice','ouch','miss','finish','ten','win','shout','hurt','hit','slip','taunt','box','time','over','out','call'}
 def style(n):
-    v=K.get_voice_style(n).copy();v[:45]=v[45];return v        # the style meant for very short lines is flat and rushed: borrow the one for a whole sentence
+    v=(mix(**n) if isinstance(n,dict) else K.get_voice_style(n)).copy();v[:45]=v[45];return v        # the style meant for very short lines is flat and rushed: borrow the one for a whole sentence
 def filt(a,lo,hi): return sosfilt(butter(2,[lo,hi],'band',fs=SR,output='sos'),a)
 def trim(a,pre=360,post=1400):
     e=np.convolve(np.abs(a),np.ones(240)/240,'same');on=np.where(e>.018*e.max())[0];return a[max(0,on[0]-pre):on[-1]+post]
@@ -30,7 +31,7 @@ def say(text,who,loud=False,r=None):
     if run.strip(): bits.append(run.strip()) if not bits or len(run.split())>2 else bits.__setitem__(-1,bits[-1]+run)
     out=[]
     for i,q in enumerate(bits):
-        a,_=K.create(q,voice=v,speed=sp*(1.05 if loud else 1)*r.uniform(.96,1.05),lang='en-gb' if n[0]=='b' else 'en-us',trim=False);a=trim(a.astype(np.float64),300,900)
+        a,_=K.create(q,voice=v,speed=sp*(1.05 if loud else 1)*r.uniform(.96,1.05),lang='en-gb' if str(n)[0]=='b' else 'en-us',trim=False);a=trim(a.astype(np.float64),300,900)
         out+=[a*r.uniform(.93,1.0)]+([np.zeros(int(SR*(r.uniform(.07,.16) if loud else r.uniform(.17,.38))))] if i<len(bits)-1 else [])
     return finish(np.concatenate(out),loud)
 def finish(a,loud):
@@ -58,7 +59,7 @@ def add(key,a,text='',kb=64):
     out.setdefault(key,[]).append([len(blob),len(m),round(len(a)/SR,2),mouth(a) if text else '',text,form(a) if text else '']);blob+=m
 jobs=[(w,k,i,x) for w,L in json.load(open('lines.json')).items() if w!='_' for k,t in L.items() for i,x in enumerate(t)]
 def one(j):
-    w,k,i,x=j;a=real(f'{w}.{k}',i);return say(x,w,k in LOUD) if a is None else a
+    w,k,i,x=j;a=real(f'{w}.{k}',i);return say(x,w,k in LOUD and not(w=='r' and k in CALM)) if a is None else a
 with ThreadPoolExecutor(4) as ex:pool=list(ex.map(one,jobs))
 for (w,k,i,x),a in zip(jobs,pool):add(f'{w}.{k}',a,x)
 # ---- the crowd: everybody in the building talking at once, heard across a big hall

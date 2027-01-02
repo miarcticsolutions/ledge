@@ -29,6 +29,19 @@ const keys=(x,k)=>{for(let i=1;i<k.length;i++)if(x<=k[i][0]){const u=sm(k[i-1][0
 const WRIST=5;       // degrees a laced and taped cuff lets the wrist tilt; more than this and the forearm comes through it
 const ORIGIN=V(),GLOVE=.098,LEAN=.21;   // how far his face sits ahead of his hips in stance
 const TALL=0.8779;   // leg length of the fighter the stance was tuned on
+/* Proportions. The sculpted bodies came out 64 cm across the shoulders on a 1.75 m man; a muscular boxer is about 50. This brings the shoulder joints in to "joint" of
+   his height, takes the bulk off the shoulder and upper arm, tapers the back with it, and gives the waist a little back. Works on the resting body, so every pose follows. */
+export const BUILD={joint:.211,drop:.010,bulk:.24,arm:.09,waist:.07};
+export function build(names,heads,tall,B=BUILD){                   // heads: joints at the height of the skin
+  const armBone=names.map(n=>/^(upperarm|lowerarm|wrist|finger|metacarpal)/.test(n)?1:/^shoulder01/.test(n)?.6:0),at=n=>heads[names.indexOf(n)],A=at('upperarm01.L'),E=at('lowerarm01.L'),hip=at('spine05')[1],xs=A[0],dx=Math.max(0,xs-B.joint*tall/2),dy=B.drop,ax=V(E[0]-A[0],E[1]-A[1],E[2]-A[2]),L=ax.length(),q=V();ax.divideScalar(L);
+  return{heads:heads.map((h,k)=>armBone[k]?[h[0]-Math.sign(h[0])*dx*armBone[k],h[1]-dy*armBone[k],h[2]]:h),
+    skin(p,g){const sk=g.attributes.skinIndex,sw=g.attributes.skinWeight;
+      for(let i=0,v=0;i<p.length;i+=3,v++){let w=0;for(let k=0;k<4;k++)w+=armBone[sk.getComponent(v,k)]*sw.getComponent(v,k);const sg=Math.sign(p[i])||1;let x=Math.abs(p[i]),y=p[i+1],z=p[i+2];
+        // the shoulder and arm get slimmer around their own bone
+        if(w>.01){q.set(x-A[0],y-A[1],z-A[2]);const t=q.dot(ax);q.addScaledVector(ax,-t);const c=w*sm(-.10,-.02,t)*(B.arm+(B.bulk-B.arm)*(1-sm(L*.15,L*.62,t)))*(1-sm(L*.80,L*1.05,t));x-=q.x*c;y-=q.y*c;z-=q.z*c;if(t<.02)y-=(y-A[1])*.20*w*(y>A[1]?1:0);}
+        // ribs and back taper in with the joints, the waist fills out
+        const up=sm(A[1]-.24,A[1]-.04,y),in_=Math.max(w,up*sm(.045,xs,x)),mid=sm(hip-.02,hip+.07,y)*(1-sm(A[1]-.30,A[1]-.16,y))*(1-w);
+        x=x*(1+B.waist*mid)-dx*in_;y-=dy*Math.max(w,sm(.07,xs,x)*up);p[i]=sg*x;p[i+1]=y;p[i+2]=z;}}};}
 export class Fighter{
   constructor(rig){
     this.names=rig.names;this.par=rig.parents;this.ix=Object.fromEntries(rig.names.map((n,i)=>[n,i]));
@@ -128,7 +141,8 @@ export class Fighter{
       this.set('clavicle'+e,qs.clone().multiply(qe(-sg*(18*cl[k]+4),0,sg*(14*cl[k]+3+br*.6)*(1-F))));this.pos('shoulder01'+e);this.set('shoulder01'+e,this.G[this.ix['clavicle'+e]]);
       const SH=this.pos('upperarm01'+e).clone();
       // where the glove wants to be, and how the fist is turned
-      const fl=qe(ly*.6);let g=(open?lg:hg)[k].clone().add(V(Math.sin(bp*.5+k*1.7)*.008,Math.sin(bp+k)*.007+br*.004,Math.sin(bp*.5+k)*.006)).applyQuaternion(fl).add(hc),pole=V(sg*.42,-1,-.12).applyQuaternion(pq.clone().slerp(Q(),.5)),fw=open?V(-sg*.12,.42,.9):V(-sg*.10,.93,.36),up=open?V(sg*.75,.55,-.3):V(sg*.80,-.10,.58),fr=mine&&A.phase==='recover'?5.6:k?4.0:4.6;
+      const op=this.op??=[0,0],oq=this.oq??=[0,0];if(this.fresh||mine)op[k]=oq[k]=open?1:0;else{oq[k]+=((open?1:0)-oq[k])*(1-Math.exp(-24*dt));op[k]+=(oq[k]-op[k])*(1-Math.exp(-24*dt));}      // dropping or lifting a hand starts gently
+      const fl=qe(ly*.6);let g=hg[k].clone().lerp(lg[k],op[k]).add(V(Math.sin(bp*.5+k*1.7)*.008,Math.sin(bp+k)*.007+br*.004,Math.sin(bp*.5+k)*.006)).applyQuaternion(fl).add(hc),pole=V(sg*.42,-1,-.12).applyQuaternion(pq.clone().slerp(Q(),.5)),fw=V(-sg*.10,.93,.36).lerp(V(-sg*.12,.42,.9),op[k]),up=V(sg*.80,-.10,.58).lerp(V(sg*.75,.55,-.3),op[k]),fr=mine&&A.phase==='recover'?5.6:k?4.0:4.6;
       const AL=this.limb[k].L1+this.limb[k].L2;if(bw>.01&&!open){const d=bx.arm[k].w.clone().multiplyScalar(AL*.5*bw);g.add(d.multiplyScalar(1/(1+d.length()*9)));}
       if(!open&&!mine&&o.brace)g.z+=.03;
       if(u_>.01&&!mine){const sw=wk?wk.sw[k]:0,low=V(sg*.215,-.515+.03*Math.abs(sw),.150+.13*sw).add(hc),tg=this.tg??=[0,0];tg[k]+=((on&&m?1:0)-tg[k])*(1-Math.exp(-3.5*dt));      // gloves low while he walks, and talking with his hands when he talks

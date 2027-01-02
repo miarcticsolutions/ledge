@@ -12,6 +12,10 @@ Newest first. One line per change.
 - 2027-01-01: Added to the collection, with a cover and a home page card. Renamed from Live Range VR.
 
 ## Box Out
+- 2027-01-02: Training mode, first draft. A Training tab in the menu with pads (your coach calls punches and holds up the pad to hit), defence (slow punches, and he tells you when to slip, duck or lean), light sparring (nobody gets hurt), or all three. Choose the time and the speed. Best results are remembered. The campaign is not touched.
+- 2027-01-02: All ten opponents have human proportions: shoulders about a fifth narrower, slimmer shoulder muscles, and a less pinched waist. The referee and both coaches got the same correction.
+- 2027-01-02: The referee moves like one. During the fight he stays low with his hands ready, keeps stepping to see both of you and leans in when punches fly. His gestures are small, and he folds his hands while he waits.
+- 2027-01-02: The referee has a new, lower and calmer voice, with lines worded the way referees speak.
 - 2027-01-02: The coaches, the referee and the opponent now move like real people, because their movement comes from recordings of real people standing, talking, arguing, walking and boxing. Every walk, hand gesture, weight shift and nod is real, and they run into each other without jerks.
 - 2027-01-02: A lighter arena. The house lights are on, and you can see rows of empty seats, the roof and the walls. The people are better lit too.
 - 2027-01-02: The fight now begins in your corner. Your coach talks to you from outside the ropes, the referee calls both of you in, you walk to the middle, hear the rules, touch gloves, and he starts the round. Between rounds you go back to your corner. New setting: Walk to the middle (smooth walk, or a short fade if the walk makes you dizzy).

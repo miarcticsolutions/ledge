@@ -46,7 +46,7 @@ npm test          # needs Google Chrome
 
 - `main.js`: game loop, punch detection (`Hand`, `punchType`, `checkPunch`), rounds, menu, ladder screen. Tuning values are in `T` at the top.
 - `fighter.js`: the opponent's skeleton, stance, footwork, punches (`PUNCH`), knockdown (`LIE`).
-- `people.js` (`Person`): your coach, his coach and the referee. Poses are in `POSE`, finger shapes in `CURL`. `walk.js` (`Walk`): the steps, shared with the opponent. Both coaches and the referee are built by `art/people.py` (from MakeHuman's public-domain data), which writes `people.bin`, `people.json` and `cast/p_*`.
+- `people.js` (`Person`): your coach, his coach and the referee. Poses are in `POSE`, finger shapes in `CURL`. `small` sets how big someone's gestures are (the referee's are small). `walk.js` (`Walk`): the steps, shared with the opponent. Both coaches and the referee are built by `art/people.py` (from MakeHuman's public-domain data), which writes `people.bin`, `people.json` and `cast/p_*`.
 - `motion.js` (`Motion`): plays recorded human movement for everyone. Takes are `idle`, `hip`, `talk`, `argue`, `box`, plus one average stride used by `walk.js`. Made by `art/motion.py` from the CMU motion-capture database (mocap.cs.cmu.edu, free for any use; a copy is at github.com/una-dinosauria/cmu-mocap), which writes `motion.bin` and `motion.json`. Poses named in `MOVES` (`people.js`) play recordings; the others are fixed signs such as the guard or the chop.
 - `art/arena_light.py`: renders the hall (`arena.jpg`) and its light (`env.bin`). Runs on its own with `pip install bpy`. `HOUSE` is how bright the house lights are.
 - `sound.js` (`Snd`): voices, crowd, echo, and where each sound comes from. `show` in `main.js` is the director: little scripts (`*opening`, `*between`, `*ending`) that say who walks, talks and gestures, in order.
@@ -57,7 +57,13 @@ npm test          # needs Google Chrome
 - The game was called Ten Count until 2027-01-01. The folder, cover file and save names keep the old name on purpose.
 - Settings are saved as `tencount-settings`, progress as `tencount-campaign`, in the player's browser. Do not rename these.
 
+- `train.js`: training mode (pads, defence, light sparring). Combinations are in `COMBOS`, tuning in `TT`. `G.drill` is true while training, and `foeInfo()` then hands out a softened opponent. Saved as `boxout-training`. Coach's calls are `c.p0` to `c.p8` and `c.t_*` in `lines.json`.
+
 Facts worth keeping:
+- Body proportions: `build` in `fighter.js` narrows the sculpted bodies when they load (`BUILD.joint` is shoulder joint width as a share of height). Joint positions in the data are .833 m lower than the skin: add it before comparing them. The left hand belongs to the head's mesh.
+- In the defence drill the coach must call just as the punch leaves (`TT.lead`). Any earlier and the punch follows the player.
+- After touching training run `node test/training.mjs` (must say "good session") and `node test/training-vr.mjs` (must say "pads work in VR").
+- `node test/dodge.mjs` is a matter of chance: if it says "UNFAIR" once, run it three more times before believing it.
 - Distance (`G.dist`) is face to face, about 0.8 m. He leans 21 cm ahead of his hips (`LEAN`).
 - Dodging: duck or sway left from hooks, sway right from uppercuts, never duck an uppercut.
 - After touching punch detection run `node test/hooks.mjs`: nearly all swings should land, and every "aimed short" row must stay at 0/40.
