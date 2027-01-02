@@ -2,7 +2,7 @@ import {b,freeze} from './shot.mjs'; import fs from 'fs';
 // the same 600 randomised swings, with the hand vanishing from the cameras mid-punch, against old and new builds
 for(const [name,file] of [['after',new URL('../../index.html',import.meta.url)]]){
  const p=await b.newPage({viewport:{width:200,height:150}});p.on('pageerror',e=>console.log('ERR',e.message));await p.route('**/*',r=>r.request().url().startsWith('data:')||r.request().url().startsWith('blob:')?r.continue():r.fulfill({contentType:'text/html',body:fs.readFileSync(file)}));
- await p.goto('https://game.example/');await p.waitForSelector('.ready',{timeout:120000});await p.evaluate(()=>game.renderer.setAnimationLoop(null));
+ await p.goto('https://game.example/');await p.waitForSelector('.ready',{timeout:120000});await p.evaluate(()=>{game.renderer.setAnimationLoop(null);game.T.calm=true;});
  console.log(name,JSON.stringify(await p.evaluate(()=>{const g=window.game,V=(...a)=>g.head.clone().set(...a);let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;const out={};
   const hold=gd=>{g.foe.guard=gd;g.foe.guardT=9;g.F.dgT=9;g.F.dg=[0,0,0];g.F.goalT=9;g.F.goal.set(0,0,0);g.G.me=100;};
   const go=(kind,gd,lost,miss)=>{let ok=0,typ=0,why={};const N=40;for(let c=0;c<N;c++){const side=c%2?'left':'right',sg=c%2?-1:1;g.G.mode='flat';g.G.dist=.80;g.G.phase='fight';g.G.t=60;g.G.him=100;g.G.landed=0;g.G.last='';g.foe.state='guard';g.foe.next=99;g.F.act=null;g.head.set(0,1.6,0);g.hands.left.reset();g.hands.right.reset();for(let i=0;i<40;i++){hold(gd);g.step(1/60,{});}

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), D2R=Math.PI/180, clamp=THREE.MathUtils.clamp;
+export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), D2R=Math.PI/180, clamp=THREE.MathUtils.clamp;
 const X=V(1,0,0),Y=V(0,1,0),Zx=V(0,0,1);
-const qe=(yaw,pitch=0,roll=0)=>Q().setFromEuler(new THREE.Euler(pitch*D2R,yaw*D2R,roll*D2R,'YXZ'));
+export const qe=(yaw,pitch=0,roll=0)=>Q().setFromEuler(new THREE.Euler(pitch*D2R,yaw*D2R,roll*D2R,'YXZ'));
 // second-order spring: gives every joint weight and follow-through
 export class Spring{constructor(n,f=4,z=.8){this.x=new Float32Array(n);this.v=new Float32Array(n);this.f=f;this.z=z;}
   to(t,dt,f=this.f,z=this.z){const w=f*6.283,n=Math.max(1,Math.ceil(dt/.006)),h=dt/n;for(let k=0;k<n;k++)for(let i=0;i<this.x.length;i++){this.v[i]+=(w*w*(t[i]-this.x[i])-2*z*w*this.v[i])*h;this.x[i]+=this.v[i]*h;}return this.x;}
   kick(d){for(let i=0;i<d.length;i++)this.v[i]+=d[i];}}
-function basis(d,n){const y=d.clone().normalize(),x=n.clone().addScaledVector(y,-n.dot(y)).normalize(),z=x.clone().cross(y);return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));}
+export function basis(d,n){const y=d.clone().normalize(),x=n.clone().addScaledVector(y,-n.dot(y)).normalize(),z=x.clone().cross(y);return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));}
 
 // Body language of each punch. Yaw is in degrees: negative brings his left side forward, positive his right.
 //  hip/spine yaw, forward lean, side bend, pelvis x/y/z shift, rear heel lift
@@ -22,7 +22,7 @@ export const PUNCH={
 };
 // how he ends up on the canvas: flat on his back, head rolled to one side, one leg long and one knee fallen outward
 export const LIE={pel:.070,pitch:-88.5,spine:-1,head:-15,headYaw:38,headRoll:-4,foot:[[.17,.072,.985],[-.31,.070,.80]],splay:[-34,58],knee:[[.35,1,0],[-1,.10,0]]};
-const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+export const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // eased keyframes: [time,value] pairs
 const keys=(x,k)=>{for(let i=1;i<k.length;i++)if(x<=k[i][0]){const u=sm(k[i-1][0],k[i][0],x);return k[i-1][1]+(k[i][1]-k[i-1][1])*u;}return k[k.length-1][1];};
 
@@ -36,7 +36,7 @@ export class Fighter{
     this.root=new THREE.Group();this.root.add(this.bones[0]);this.G=this.names.map(Q);this.style={slip:.5,pace:1};this.puff=[0,0];this.setHeads(rig.heads);
     this.s=1;this.hip=new Spring(7,2.6,.85);this.sp=new Spring(3,3,.8);this.hd=new Spring(3,3.2,.42);this.hp=new Spring(3,3,.6);
     this.hand=[0,1].map(()=>new Spring(3,4.2,.82));this.ret=[null,null];this.adv=0;this.hv=V();this.tilt=[1,1];this.up=[V(.8,-.1,.58),V(-.8,-.1,.58)];this.gl=[0,1].map(()=>({q:Q(),pos:V(),fwd:V(0,1,0)}));this.dodge=new Spring(3,2.4,.95);
-    this.home=V();this.yaw=0;this.feet=[0,1].map(()=>({p:V(),from:V(),to:V(),t:1,yaw:0,lift:0}));this.goal=V();this.goalT=0;this.dg=[0,0,0];this.dgT=1;
+    this.home=V();this.yaw=0;this.feet=[0,1].map(()=>({p:V(),from:V(),to:V(),t:1,yaw:0,lift:0}));this.goal=V();this.goalT=0;this.dg=[0,0,0];this.dgT=1;this.ev={t:9,d:0,to:[0,0,0]};
     this.t=0;this.act=null;this.blink=1;this.wince=0;this.fall=0;this.fallV=0;this.win=0;this.fresh=true;this.heel=[14,24];this.guard=[V(),V()];this.look=V();
   }
   // joint positions differ from man to man
@@ -57,6 +57,8 @@ export class Fighter{
     return{SH:this.pos('upperarm01'+e).clone(),D:Math.sqrt(L.L1*L.L1+f*f-2*L.L1*f*Math.cos(A.bend*D2R))};})();}
   spine(pq,sd){const qs=pq.clone().multiply(sd);[['spine05',.12],['spine04',.32],['spine03',.55],['spine02',.78],['spine01',1]].forEach(([n,w])=>{this.pos(n);this.G[this.ix[n]].slerpQuaternions(pq,qs,w);});return qs;}
   strike(name){this.act={name,...PUNCH[name],phase:'tell',t:0};}
+  // gets his head out of the way: weight drops over one hip, the knees bend, or he rocks back off his front foot
+  evade(kind,side){this.ev={t:0,...({slip:{d:.34,to:[.155*side,-.075,.01]},duck:{d:.40,to:[.05*side,-.30,.03]},pull:{d:.34,to:[.02*side,-.02,-.20]}}[kind])};}
   impact(dir,power,zone){ // dir in model space, unit
     const p=.35+power, y=zone==='body'?.25:1;
     this.hd.kick([dir.x*620*p*y,-dir.z*-0-(dir.y*560+(-dir.z)*360)*p*y,-dir.x*300*p*y]);     // yaw, pitch, roll (deg/s)
@@ -74,26 +76,26 @@ export class Fighter{
     this.win+=((o.win?1:0)-this.win)*(1-Math.exp(-4*dt));
     // ---- footwork: pick a spot, then let the feet chase it one at a time
     if((this.goalT-=dt)<0&&!ko){this.goalT=.7+Math.random()*1.5;this.goal.set((Math.random()-.5)*(o.fight?.26:.10),0,(Math.random()-.5)*.09);}
-    const at=o.spot||ORIGIN,want=V(at.x+this.goal.x+.075*s,0,at.z-o.dist-LEAN*s+this.goal.z);   // dist is face to face
+    const at=o.spot||ORIGIN,want=V(this.goal.x+.075*s,0,-o.dist-LEAN*s+this.goal.z).applyAxisAngle(Y,-(o.ang||0)).add(at);   // dist is face to face
     // he steps to the range that suits the punch: long for straights, close for hooks and uppercuts
     const go=A&&!ko&&o.aim&&(A.phase!=='recover'||A.t<.12);if(go){const r=this.range(A.name),y=(o.aim.y-.05)/s-r.SH.y,x=r.SH.x+(A.name==='hook'?-.05:0),need=(r.SH.z+Math.sqrt(Math.max(.04,r.D*r.D-x*x-y*y)))*s+.15;
       this.adv=clamp(Math.hypot(o.aim.x-want.x,o.aim.z-want.z)-need,-.26,.55)-(A.phase==='tell'?A.lunge:0);}else this.adv*=Math.exp(-5*dt);
     if(this.adv){const d=V((o.aim||o.eye).x-want.x,0,(o.aim||o.eye).z-want.z).normalize();want.addScaledVector(d,this.adv);}
     if(this.fresh){this.home.copy(want);}
-    if(this.fresh)this.hv.set(0,0,0);if(!ko){const w=2/(go?(A.phase==='tell'?.15:.065):.30),x=w*dt,k=1/(1+x+.48*x*x+.235*x*x*x);       // eases in and out: a body has weight, it cannot start at full speed
+    if(this.fresh)this.hv.set(0,0,0);if(!ko){const w=2/(go?(A.phase==='tell'?.15:.065):o.amble?.62:.30),x=w*dt,k=1/(1+x+.48*x*x+.235*x*x*x);       // eases in and out: a body has weight, it cannot start at full speed
       for(const a of['x','z']){const d=this.home[a]-want[a],q=(this.hv[a]+w*d)*dt;this.hv[a]=(this.hv[a]-w*q)*k;this.home[a]=want[a]+(d+q)*k;}}
     const to=o.eye.clone().sub(this.home);let yw=Math.atan2(to.x,to.z);yw=clamp(yw,-.9,.9);this.yaw+=(yw-this.yaw)*(this.fresh?1:1-Math.exp(-5*dt));
     this.root.position.copy(this.home);this.root.rotation.y=this.yaw;this.root.scale.setScalar(s);
     const iq=Q().setFromAxisAngle(Y,-this.yaw),M=p=>p.clone().sub(this.home).applyQuaternion(iq).divideScalar(s);   // world to model space
     // ---- slips and weaves
     if((this.dgT-=dt)<0){const r=Math.random()<.25+.75*this.style.slip?Math.random()*(1-.26*this.style.slip):.99;this.dgT=(.5+Math.random()*1.3)*(1.25-.6*this.style.slip);this.dg=!o.fight||A||ko?[0,0,0]:r<.30?[.09,-.035,0]:r<.60?[-.09,-.035,0]:r<.74?[0,-.13,.02]:[(Math.random()-.5)*.05,-.01,0];if(r>=.6&&r<.74)this.dgT=.42;}
-    const dg=this.dodge.to(A?[0,0,0]:this.dg,dt);
+    this.ev.t+=dt;const ev=this.ev.t<this.ev.d&&!A&&!ko,out=this.ev.t<this.ev.d+.30,dg=this.dodge.to(ev?this.ev.to:A?[0,0,0]:this.dg,dt,ev?4.6:out?2.8:2.4,ev?.9:.95);
     // ---- body targets
     const go_=A&&A.phase==='strike',mix=(a,z,u)=>{const l=(x,y)=>x+(y-x)*u;return{hip:l(a.hip,z.hip),sp:l(a.sp,z.sp),lean:l(a.lean,z.lean),side:l(a.side,z.side),p:a.p.map((v,i)=>l(v,z.p[i])),heel:l(a.heel,z.heel)};};
-    const ph=A?(A.phase==='tell'?A.tell:go_?mix(A.tell,A.hit,sm(-.05,.62,A.t/A.time)):A.t<.05?A.hit:null):null,pt=go_?mix(A.tell,A.hit,sm(.08,.85,A.t/A.time)):ph,bs=pt||{sp:0,lean:0,side:0},b=ph||{hip:0,sp:0,lean:0,side:0,p:[0,0,0],heel:0},f=A&&A.phase==='strike'?1.7/A.time:A&&A.phase==='tell'?3.0:A?2.9:2.5;
+    const ph=A?(A.phase==='tell'?A.tell:go_?mix(A.tell,A.hit,sm(-.05,.62,A.t/A.time)):A.t<.05?A.hit:null):null,pt=go_?mix(A.tell,A.hit,sm(.08,.85,A.t/A.time)):ph,bs=pt||{sp:0,lean:0,side:0},b=ph||{hip:0,sp:0,lean:0,side:0,p:[0,0,0],heel:0},f=A&&A.phase==='strike'?1.7/A.time:A&&A.phase==='tell'?3.0:A?2.9:ev?6.5:out?4:2.5;
     const bn=o.fight||o.idle?1:.4,bp=(this.beat=(this.beat||0)+dt*11.2*this.style.pace),br=Math.sin(t*(o.tired?4.2:2.6)),tired=o.tired||0;
     const h=this.hip.to([-34+b.hip,2,0,b.p[0]+dg[0]*.55,b.p[1]+dg[1]*.75-tired*.02,b.p[2]+dg[2]*.6,b.heel],dt,f,.85);
-    const sp=this.sp.to([bs.sp-2,16+bs.lean+tired*4+dg[1]*-60,bs.side-dg[0]*150],dt,f,.8);
+    const sp=this.sp.to([bs.sp-2,16+bs.lean+tired*4+dg[1]*-60+Math.min(0,dg[2])*120,bs.side-dg[0]*150],dt,f,.8);
     const bob=Math.sin(bp)*.010*bn,sway=Math.sin(bp*.5)*.012*bn;
     const hx=this.hp.x;let pel=V(h[3]+sway+hx[0]*.5,.872+(this.tall-TALL)+h[4]+bob,h[5]+.01+hx[2]*.4),pq=qe(h[0]+Math.sin(bp*.5)*2*bn,h[1],0);
     // ---- knockdown: legs go, he drops onto the canvas on his back
@@ -110,7 +112,7 @@ export class Fighter{
     if(F>0)qh=qh.clone().slerp(qs.clone().multiply(qe(LIE.headYaw*sm(.45,.95,F),keys(F,[[0,0],[.25,20],[.66,24],[.80,LIE.head-5],[.87,LIE.head+6],[.95,LIE.head],[1,LIE.head]]),LIE.headRoll*lie)),sm(.05,.3,F));
     ['neck01','neck02','neck03','head'].forEach((n,i)=>{this.pos(n);this.G[this.ix[n]].slerpQuaternions(qs,qh,[.3,.55,.8,1][i]);});
     this.wince=Math.max(0,this.wince-dt*2.2);if((this.blink-=dt)<-.13)this.blink=1.4+Math.random()*3;
-    const lid=Math.max(this.blink<0?1:0,this.wince>.25?1:this.wince*3,F>.25?.97:F*3.4,.0+tired*.16),jaw=Math.max(this.wince*13,Math.sin(Math.min(1,F*1.3)*3.14)*12+lie*3.5,(o.tired?2+br*1.5:0),A&&A.phase==='strike'?3:0);
+    const lid=Math.max(this.blink<0?1:0,this.wince>.25?1:this.wince*3,F>.25?.97:F*3.4,.0+tired*.16),jaw=Math.max(this.wince*13,Math.sin(Math.min(1,F*1.3)*3.14)*12+lie*3.5,(o.tired?2+br*1.5:0),A&&A.phase==='strike'?3:0,(o.talk||0)*11);
     this.pos('jaw');this.set('jaw',qh.clone().multiply(qe(0,jaw)));
     const eq=qe(clamp(ly*.2,-8,8),clamp(lp*.4-7,-12,10));for(const e of['.L','.R']){const pf=this.puff[e==='.R'?1:0],lid0=lid,lid_=Math.max(lid0,pf);this.pos('eye'+e);this.set('eye'+e,qh.clone().multiply(eq));this.pos('orbicularis03'+e);this.set('orbicularis03'+e,qh.clone().multiply(qe(0,lid_*31-2)));this.pos('orbicularis04'+e);this.set('orbicularis04'+e,qh.clone().multiply(qe(0,-Math.max(lid,pf*1.5)*9)));}
     const hc=V(0,.052,.03).applyQuaternion(qh).add(this.P[this.ix.head]);this.headM=hc;                                      // centre of the skull

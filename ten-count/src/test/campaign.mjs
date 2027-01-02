@@ -4,6 +4,7 @@ const sleep=ms=>p.waitForTimeout(ms);
 for(let i=0;i<10;i++){
  const r=await p.evaluate(async i=>{const g=game,V=(...a)=>g.head.clone().set(...a);g.G.mode='flat';g.head.set(0,1.6,0);
   if(i===0){g.G.dist=.84;g.intro();}
+  {const h=[];for(const k of['me','him'])g.crew[k].root.traverse(o=>{if(o.isSkinnedMesh){const a=o.geometry.attributes.position.array;let q=0;for(let j=0;j<a.length;j+=7)q+=a[j]*(j%13);h.push(q.toFixed(4));}});const j=h.join();if((window.shape??=j)!==j)throw new Error('the coaches changed shape with the opponent');}
   const who=g.LADDER[g.C.sel].id,ph=g.G.phase;let n=0;while(g.G.phase!=='count'&&n++<900){g.head.set(0,1.6,0);g.step(1/60,{});}
   n=0;while(g.G.phase!=='fight'&&n++<400)g.step(1/60,{});
   // how dangerous is he to someone standing still, over one minute

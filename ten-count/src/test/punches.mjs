@@ -2,7 +2,7 @@
 // elbow: angle at contact (180 is straight). wrist: worst bend in degrees. behind: worst angle of the upper arm behind the chest line.
 // miss: cm between the glove and where he aimed. jump: fastest the glove ever moves, m/s (a real fist peaks near 13). cross: cm the fist strays over his own centre line before contact
 import {b,pg} from './shot.mjs';const p=await pg({vp:{width:200,height:150}});
-const r=await p.evaluate(async()=>{const g=game,{F,foe,G,THREE}=g,V=(a,b,c)=>new THREE.Vector3(a,b,c);g.renderer.setAnimationLoop(null);const out=[];let bad=0;
+const r=await p.evaluate(async()=>{const g=game,{F,foe,G,THREE}=g,V=(a,b,c)=>new THREE.Vector3(a,b,c);g.renderer.setAnimationLoop(null);g.T.calm=true;const out=[];let bad=0;
  const want={jab:[145,172],cross:[138,172],hook:[78,118],uppercut:[62,112]};
  for(const who of[0,3,9]){await g.setOpponent(who);for(const[eye,dist]of[[1.6,.8],[1.3,.74],[1.85,.95]])for(const name in want){
   g.C.sel=who;G.mode='flat';G.phase='fight';G.round=1;G.eye=eye;G.dist=dist;g.head.set(0,eye,0);F.s=Math.min(1.34,Math.max(.74,eye/1.47))*(g.LADDER[who].big||1);F.fresh=foe.fresh=foe.reseat=true;F.ret=[null,null];F.adv=0;F.act=null;foe.state='guard';

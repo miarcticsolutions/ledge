@@ -12,6 +12,9 @@ Newest first. One line per change.
 - 2027-01-01: Added to the collection, with a cover and a home page card. Renamed from Live Range VR.
 
 ## Box Out
+- 2027-01-02: Opponents defend themselves. They watch your fist and slip, duck or lean back, circle round you and step out of range. Fast punches, combinations, body shots and countering beat them. New setting: His dodging.
+- 2027-01-02: Corner coaches. Yours gives advice before the fight and between rounds, based on how the round went. His leans on the ropes behind him. Raise both fists (or press Enter) to skip the talk.
+- 2027-01-02: Voices for both coaches and all ten opponents, who trash talk before and during the fight, with words on the big screen. Crowd sound and arena echo. New settings: Voices and Crowd.
 - 2027-01-01: Your eyes swell shut as you lose health, each eye on its own depending on which side you are hit. It heals a little between rounds and clears for the next fight. New setting: Swollen eyes when hurt (0 turns it off).
 - 2027-01-01: New boxing gloves for everyone: a real fist shape with a separate thumb, creased leather, stitched seams, laces, taped wrists, and padding that squashes when it lands. You can also see your own arms.
 - 2027-01-01: Opponents punch like boxers. Straight punches extend, hooks and uppercuts keep a bent elbow, the hips turn first, he steps to the right range, and the arm comes back the way it went out.

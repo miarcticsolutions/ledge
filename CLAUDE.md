@@ -46,6 +46,9 @@ npm test          # needs Google Chrome
 
 - `main.js`: game loop, punch detection (`Hand`, `punchType`, `checkPunch`), rounds, menu, ladder screen. Tuning values are in `T` at the top.
 - `fighter.js`: the opponent's skeleton, stance, footwork, punches (`PUNCH`), knockdown (`LIE`).
+- `coach.js`: the two cornermen (`Second`: walking, poses, talking). Clothes come from `art/coach.py`, which runs on its own. They have no hands, so they always wear mitts.
+- `sound.js` (`Snd`): voices, crowd, echo, and where each sound comes from. `show` in `main.js` decides who stands where and who says what.
+- `lines.json`: every spoken line. After editing it run `python art/voices.py <folder with the Kokoro model>`, which rewrites `voices.bin` and `voices.json`. Voices are synthetic; never copy a real person's.
 - `campaign.js`: the ten opponents and their stats (`LADDER`), saved progress.
 - `page.html`: the page and its styles; the built script goes where `/*GAME*/` is.
 - `cast/`, `*.bin`, `*.json`, `*.jpg`: generated art. `art/` has the Python and Blender scripts that made it, for reference. They use absolute paths and the MakeHuman repo, so they need adapting before they run again. Not needed for normal changes.
@@ -57,6 +60,10 @@ Facts worth keeping:
 - Dodging: duck or sway left from hooks, sway right from uppercuts, never duck an uppercut.
 - After touching punch detection run `node test/hooks.mjs`: nearly all swings should land, and every "aimed short" row must stay at 0/40.
 - After touching his punches or distance run `node test/duck.mjs`.
+- Defence: `watch` in `main.js` reads the player's fist, `evade` in `fighter.js` moves him. `dodge` and `roam` in `LADDER` set how good each man is, setting `S.dodge` scales it. Dodging uses up `foe.legs`, body shots too. After touching it run `node test/dodge.mjs` (must say "fair").
+- `T.calm` makes him stand still. Only tests use it.
+- He can stand up to 26 degrees to the side: judge punches through `squareOn`, never on raw x and z.
+- `geom()` hands out the fighter's live buffers, which are rewritten for each opponent. Clone them for anything else.
 - After touching how he moves run `node test/punches.mjs` (must say "all possible") and `node test/smooth.mjs` (must say "smooth", 0 snaps). They measure elbow, wrist and speed on every frame.
 - He picks his own range for each punch from `bend` in `PUNCH`, the elbow angle at contact. Do not move the fist without moving him, or the arm gets crammed.
 - His wrist may only tilt `WRIST` (5) degrees: the cuff is long, and more pushes the forearm through it.
